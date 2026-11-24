@@ -134,6 +134,7 @@ class PageIndex:
                 f,
                 full=False,
             )
+            first_header = None
             ftoc = get_ftoc(f)
 
             # add headers to page toc
@@ -141,6 +142,7 @@ class PageIndex:
             for i, header in enumerate(ftoc):
                 if i == 0 and len(pagetoc) == 0:
                     # overwrite pagename with the first header found on the page as hint for upper/lower casing
+                    first_header = header[3]
                     pagename = get_pagename(
                         f,
                         full=False,
@@ -165,7 +167,7 @@ class PageIndex:
             displayname = get_pagename_for_title(
                 f,
                 full=display_page_path,
-                header=pagename,
+                header=first_header,
             )
             if self.path is not None and display_page_path:
                 if displayname.lower().startswith(self.path.lower()):

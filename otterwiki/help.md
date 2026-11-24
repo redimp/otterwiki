@@ -82,7 +82,18 @@ A page (with all its attachments) can be deleted with <span class="help-button">
 The page name can be anything that can be stored in the file system, with some sanitization: `?$.#\` and trailing slashes `/` will be removed.
 Since all pages are stored in all lowercase filenames, the capitalization of the page name is determined by the first header.
 
-Note: When `RETAIN_PAGE_NAME_CASE` is enabled, the capitalization of the filename determines the capitalization of the page name.
+The first header can also replace hyphens `-` and underscores `_` in the page name. If the first header and the filename have the same letters, the first header is used as the page name exactly as written. Upper and lower case do not matter for the match, and hyphens, underscores and spaces count as the same character. For example:
+
+| Filename | First header | Page name |
+|---|---|---|
+| `jean-luc.md` | `# Jean-Luc` | Jean-Luc |
+| `example-a.md` | `# Example A` | Example A |
+| `no_clue-watson.md` | `# No clue watson` | No clue watson |
+| `example-a.md` | `# Something else` | Example-A |
+
+This only changes how the page name is displayed. The URL and WikiLinks still use the filename, e.g. `[[example-a]]`.
+
+Note: When `RETAIN_PAGE_NAME_CASE` is enabled, the capitalization of the filename determines the capitalization of the page name, unless the first header matches the filename as described above.
 
 ---
 

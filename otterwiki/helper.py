@@ -273,18 +273,30 @@ def get_pagename_for_title(
 ):
     '''this will derive the page name for display purposes (titles, breadcrumbs, etc.) with underscore replacement'''
     pagename = get_pagename(filepath, full=full, header=header)
+    parts = pagename.split("/")
 
-    if app.config.get("TREAT_UNDERSCORE_AS_SPACE_FOR_TITLES", False):
-        if full:
-            # replace underscores in each path component
-            parts = pagename.split("/")
-            parts = [part.replace("_", " ") for part in parts]
-            return "/".join(parts)
-        else:
-            # replace underscores in the single component
-            return pagename.replace("_", " ")
+    # The first header wins: if it names the page, it is used as the title
+    # exactly as written, e.g. "# No clue watson" for no_clue-watson.md.
+    basename = split_path(filepath.rstrip("/"))[-1]
+    if basename.endswith(".md"):
+        basename = basename[:-3]
+    header_wins = header is not None and title_key(header) == title_key(
+        basename
+    )
 
-    return pagename
+    underscore = app.config.get("TREAT_UNDERSCORE_AS_SPACE_FOR_TITLES", False)
+    for i, part in enumerate(parts):
+        if header_wins and header is not None and i == len(parts) - 1:
+            parts[i] = header.strip()
+        elif underscore:
+            parts[i] = part.replace("_", " ")
+    return "/".join(parts)
+
+
+def title_key(name: str) -> str:
+    '''Return a key to compare a page header with a filename: lowercase,
+    with every run of hyphens, underscores and whitespace as one space.'''
+    return re.sub(r"[-_\s]+", " ", name).strip().lower()
 
 
 def get_pagename_prefixes(filter=[]):

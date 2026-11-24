@@ -193,6 +193,102 @@ def test_get_pagename(create_app, req_ctx):
     )
 
 
+def test_title_key():
+    from otterwiki.helper import title_key
+
+    assert title_key("Jean-Luc") == "jean luc"
+    assert title_key("no_clue-watson") == "no clue watson"
+    assert title_key("  A--Page__x  y ") == "a page x y"
+    # dots are not separators
+    assert title_key("version-1.2") == "version 1.2"
+
+
+def test_get_pagename_for_title_header_wins(create_app, req_ctx):
+    from otterwiki.helper import get_pagename_for_title
+
+    # the header is used exactly as written when the letters match
+    assert "Jean-Luc" == get_pagename_for_title(
+        "jean-luc.md", header="Jean-Luc"
+    )
+    assert "Example A" == get_pagename_for_title(
+        "example-a.md", header="Example A"
+    )
+    assert "No clue watson" == get_pagename_for_title(
+        "no_clue-watson.md", header="No clue watson"
+    )
+    assert "a page" == get_pagename_for_title("a--page.md", header=" a page ")
+    # no match: the filename is used
+    assert "Example-A" == get_pagename_for_title(
+        "example-a.md", header="Something else"
+    )
+    assert "Example-A" == get_pagename_for_title("example-a.md")
+    # dots are not separators
+    assert "Version-1.2" == get_pagename_for_title(
+        "version-1.2.md", header="Version 1 2"
+    )
+    # with full=True only the basename uses the header
+    assert "Sub-Dir/Example A" == get_pagename_for_title(
+        "sub-dir/example-a.md", full=True, header="Example A"
+    )
+
+
+def test_get_pagename_for_title_header_wins_underscore(create_app, req_ctx):
+    from otterwiki.helper import get_pagename_for_title
+
+    create_app.config["TREAT_UNDERSCORE_AS_SPACE_FOR_TITLES"] = True
+    try:
+        assert "My Page" == get_pagename_for_title("my_page.md")
+        assert "My Page" == get_pagename_for_title("my_page", header="Other")
+        # the header wins over the underscore option
+        assert "My_Page" == get_pagename_for_title(
+            "my_page.md", header="My_Page"
+        )
+        assert "Sub Dir/My_Page" == get_pagename_for_title(
+            "sub_dir/my_page.md", full=True, header="My_Page"
+        )
+    finally:
+        create_app.config["TREAT_UNDERSCORE_AS_SPACE_FOR_TITLES"] = False
+
+
+def test_get_pagename_for_title_header_wins_retain_case(
+    create_app_raw_filenames, req_ctx
+):
+    from otterwiki.helper import get_pagename_for_title
+
+    assert "Example A" == get_pagename_for_title(
+        "example-a.md", header="Example A"
+    )
+    assert "example-a" == get_pagename_for_title(
+        "example-a.md", header="Something else"
+    )
+
+
+def test_header_wins_page_title(test_client):
+    from test_otterwiki import save_shortcut
+    from otterwiki.helper import get_breadcrumbs
+
+    save_shortcut(test_client, "Sub-Dir", "# Sub Dir", "added")
+    save_shortcut(
+        test_client, "Sub-Dir/no_clue-watson", "# No clue watson", "added"
+    )
+    save_shortcut(test_client, "example-a", "no header", "added")
+    rv = test_client.get("/Sub-Dir/no_clue-watson")
+    assert rv.status_code == 200
+    assert "<title>No clue watson" in rv.data.decode()
+    rv = test_client.get("/example-a")
+    assert rv.status_code == 200
+    assert "<title>Example-A" in rv.data.decode()
+    # the page index uses the same titles
+    html = test_client.get("/-/index").data.decode()
+    assert "No clue watson</a>" in html
+    assert "Example-A</a>" in html
+    # and so do the breadcrumbs
+    assert get_breadcrumbs("sub-dir/no_clue-watson") == [
+        ("Sub Dir", "sub-dir"),
+        ("No clue watson", "sub-dir/no_clue-watson"),
+    ]
+
+
 def test_get_breadcrumbs_uses_header(test_client):
     # see issue #516: breadcrumbs must use the page header capitalization,
     # like the page title/sidebar/index do, when RETAIN_PAGE_NAME_CASE is off

@@ -618,7 +618,7 @@ class Page:
         if len(toc) > 0:
             # use first headline to overwrite pagename
             self.pagename = get_pagename_for_title(
-                self.pagename,
+                self.pagepath,
                 full=False,
                 header=toc[0][3],
             )
@@ -729,7 +729,7 @@ class Page:
         if len(toc) > 0:
             # use first headline to overwrite pagename
             self.pagename = get_pagename_for_title(
-                self.pagename,
+                self.pagepath,
                 full=False,
                 header=toc[0][3],
             )
