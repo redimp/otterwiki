@@ -289,6 +289,78 @@ def test_header_wins_page_title(test_client):
     ]
 
 
+def test_get_pagename_for_title_hyphen(create_app, req_ctx):
+    from otterwiki.helper import get_pagename_for_title
+
+    # the option is off by default
+    assert "A-Page" == get_pagename_for_title("a-page.md")
+    create_app.config["TREAT_HYPHEN_AS_SPACE_FOR_TITLES"] = True
+    try:
+        assert "A Page" == get_pagename_for_title("a-page.md")
+        assert "A Page" == get_pagename_for_title("a-page", header="Other")
+        assert "Sub Dir/A Page" == get_pagename_for_title(
+            "sub-dir/a-page.md", full=True
+        )
+        # underscores stay, unless the underscore option is on, too
+        assert "Snake_Case Page" == get_pagename_for_title(
+            "snake_case-page.md"
+        )
+        # the first header wins
+        assert "Jean-Luc" == get_pagename_for_title(
+            "jean-luc.md", header="Jean-Luc"
+        )
+        assert "Sub Dir/Jean-Luc" == get_pagename_for_title(
+            "sub-dir/jean-luc.md", full=True, header="Jean-Luc"
+        )
+        create_app.config["TREAT_UNDERSCORE_AS_SPACE_FOR_TITLES"] = True
+        assert "Snake Case Page" == get_pagename_for_title(
+            "snake_case-page.md"
+        )
+    finally:
+        create_app.config["TREAT_HYPHEN_AS_SPACE_FOR_TITLES"] = False
+        create_app.config["TREAT_UNDERSCORE_AS_SPACE_FOR_TITLES"] = False
+
+
+def test_hyphen_page_title(test_client):
+    from test_otterwiki import save_shortcut
+
+    app = test_client.application
+    app.config["TREAT_HYPHEN_AS_SPACE_FOR_TITLES"] = True
+    try:
+        save_shortcut(test_client, "kebab-case-page", "no header", "added")
+        save_shortcut(test_client, "jean-luc", "# Jean-Luc", "added")
+        rv = test_client.get("/kebab-case-page")
+        assert rv.status_code == 200
+        assert "<title>Kebab Case Page" in rv.data.decode()
+        rv = test_client.get("/jean-luc")
+        assert rv.status_code == 200
+        assert "<title>Jean-Luc" in rv.data.decode()
+        html = test_client.get("/-/index").data.decode()
+        assert "Kebab Case Page</a>" in html
+        assert "Jean-Luc</a>" in html
+    finally:
+        app.config["TREAT_HYPHEN_AS_SPACE_FOR_TITLES"] = False
+
+
+def test_admin_hyphen_preference(admin_client):
+    app = admin_client.application
+    rv = admin_client.post(
+        "/-/admin/content_and_editing",
+        data={"treat_hyphen_as_space_for_titles": "True"},
+        follow_redirects=True,
+    )
+    assert rv.status_code == 200
+    try:
+        assert app.config["TREAT_HYPHEN_AS_SPACE_FOR_TITLES"] is True
+    finally:
+        admin_client.post(
+            "/-/admin/content_and_editing",
+            data={},
+            follow_redirects=True,
+        )
+    assert app.config["TREAT_HYPHEN_AS_SPACE_FOR_TITLES"] is False
+
+
 def test_get_breadcrumbs_uses_header(test_client):
     # see issue #516: breadcrumbs must use the page header capitalization,
     # like the page title/sidebar/index do, when RETAIN_PAGE_NAME_CASE is off

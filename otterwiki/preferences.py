@@ -259,6 +259,7 @@ def handle_content_and_editing(form):
     for checkbox in [
         "retain_page_name_case",
         "treat_underscore_as_space_for_titles",
+        "treat_hyphen_as_space_for_titles",
     ]:
         _update_preference(checkbox.upper(), form.get(checkbox, "False"))
     # commit changes to the database

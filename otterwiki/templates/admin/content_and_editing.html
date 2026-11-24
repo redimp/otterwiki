@@ -42,6 +42,20 @@
         <label for="treat_underscore_as_space_for_titles">Treat underscore as space for titles.</label>
         <div class="mt-5">
             Enable this to replace underscores (_) with spaces in page titles, breadcrumbs, and page index. For example, "Page_With_Underscores" will be displayed as "Page With Underscores".
+            If the first header of a page matches the filename, the header is used as it is.
+        </div>
+      </div>
+    </div>
+{##}
+    <div class="form-group">
+      <div class="custom-checkbox">
+        <input {%if config.TREAT_HYPHEN_AS_SPACE_FOR_TITLES %}checked{% endif %} type="checkbox" id="treat_hyphen_as_space_for_titles"
+          name="treat_hyphen_as_space_for_titles"
+          value="True">
+        <label for="treat_hyphen_as_space_for_titles">Treat hyphen as space for titles.</label>
+        <div class="mt-5">
+            Enable this to replace hyphens (-) with spaces in page titles, breadcrumbs, and page index. For example, "page-with-hyphens" will be displayed as "Page With Hyphens".
+            If the first header of a page matches the filename, the header is used as it is, e.g. "# Jean-Luc" in "jean-luc.md".
         </div>
       </div>
     </div>

@@ -284,12 +284,18 @@ def get_pagename_for_title(
         basename
     )
 
-    underscore = app.config.get("TREAT_UNDERSCORE_AS_SPACE_FOR_TITLES", False)
+    replace = ""
+    if app.config.get("TREAT_UNDERSCORE_AS_SPACE_FOR_TITLES", False):
+        replace += "_"
+    if app.config.get("TREAT_HYPHEN_AS_SPACE_FOR_TITLES", False):
+        replace += "-"
     for i, part in enumerate(parts):
         if header_wins and header is not None and i == len(parts) - 1:
             parts[i] = header.strip()
-        elif underscore:
-            parts[i] = part.replace("_", " ")
+            continue
+        for c in replace:
+            part = part.replace(c, " ")
+        parts[i] = part
     return "/".join(parts)
 
 
