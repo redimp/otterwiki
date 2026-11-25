@@ -82,6 +82,14 @@ img.sidebar-logo {
   --radius  : 1rem;
 }
 
+/* page index tree: the arrow column plus the gap is the indent per level,
+ * so the arrows of the children line up under the name of the parent */
+.sidebarmenu {
+  --tree-arrow : 1rem;
+  --tree-gap   : .4rem;
+  --tree-indent: calc(var(--tree-arrow) + var(--tree-gap));
+}
+
 .extra-nav,
 .sidebar-toc {
   --toc-base: calc(2 * var(--spacing) - var(--radius)); /* 20px */
@@ -138,7 +146,9 @@ a.sidebar-toc-1:not(:first-of-type) { margin-top: 0.8rem; }
     line-height: 1;
     display: block;
     position     : relative;
-    padding-left : calc(2 * var(--spacing) - var(--radius) + 0.5rem);
+    /* the margin-left of the nested ul is added, so the net indent per
+     * level is --tree-indent */
+    padding-left : calc(var(--tree-indent) + var(--spacing) - var(--radius));
     color: rgba(0,0,0,.7);
     padding-top: 0.5rem;
     overflow-wrap: anywhere;
@@ -151,17 +161,18 @@ a.sidebar-toc-1:not(:first-of-type) { margin-top: 0.8rem; }
     list-style: none;
     display: flex;
     align-items: baseline;
-    gap: .5rem;
+    gap: var(--tree-gap);
 }
 
 .sidebarmenu li > div.summary-details > a {
     overflow-wrap: anywhere;
 }
 
+/* the link only covers the name, the rest of the row toggles the folder */
 .sidebarmenu li > details > summary > a {
     overflow-wrap: anywhere;
     min-width: 0;
-    flex: 1;
+    flex: 0 1 auto;
 }
 
 .parent-sidebar-menu > li {
@@ -176,27 +187,38 @@ a.sidebar-toc-1:not(:first-of-type) { margin-top: 0.8rem; }
     list-style: none;
     display: flex;
     align-items: baseline;
-    gap: .5rem;
+    gap: var(--tree-gap);
+    cursor: pointer;
 }
 
 .sidebarmenu details > summary::-webkit-details-marker {
   display: none;
 }
 
+/* use the same chevron as the collapse headers (Menu, Page Index). The
+ * padding enlarges the click area, the negative margin keeps the layout. */
 .sidebarmenu details > summary::before {
-    width: 1.3rem;
+    content: '';
     flex-shrink: 0;
-    content: '▹';
+    align-self: flex-start;
+    box-sizing: content-box;
+    width: var(--tree-arrow);
+    height: 2rem; /* line-height of .sidebar-menu a */
+    padding: .5rem;
+    margin: -.5rem;
+    background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAUCAYAAAC58NwRAAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH5AgHFAwNJY24UQAAAJVJREFUKM+lk8ENgzAMRZ9hgS4SiRFgDN+6QifpCD1mDFbIIQuwASNwcaSqKsEW/5RI/1n+jiMAqvoE3sCScy50JGb+2H2/ggar3PQAVlWdesBilV2QWIYJWM1Mrz1pBy8k37QHkt8eryD5F6wHydn4zqCBoO63FAodGmvo4UKrETG3bXWbG/DymgHGWmtJKW3A7PmiB2rUYYave/NSAAAAAElFTkSuQmCC);
+    background-size: 0.6rem;
+    background-repeat: no-repeat;
+    background-position: center;
 }
 
 .sidebarmenu details[open] > summary::before {
-    width: 1.3rem;
-    flex-shrink: 0;
-    content: '▿';
+    background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAMCAYAAABiDJ37AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAI9JREFUeNpiZACCyMjIBCDVD8SOy5cvv8BAAgDqNQBS+4G4EKh3ASPUsPlQ+Q+kGIpkmABUKJEJ6jIYAEnshyok1TAQ6AcZ6Ah1GdGG4jAM7DtGQgrQvU9ILSOxColVw0is7VA2QV8wkhA+DMQECSMJgc5AyDCcBhIwFG9aZSQxrRFM+IwkJGAGYnIRQIABACQuXCKovu2mAAAAAElFTkSuQmCC);
+    background-size: 1rem;
 }
 
 .sidebar-menu .summary-details::before {
-    width: 1.3rem;
+    width: var(--tree-arrow);
     flex-shrink: 0;
     content: '';
 }
@@ -284,6 +306,14 @@ a.sidebar-toc-1:not(:first-of-type) { margin-top: 0.8rem; }
 .sidebar .collapse-panel {
     padding-left: .5rem;
     padding-right: .5rem;
+}
+
+/* move the title of the sidebar blocks closer to the arrow: arrow at 2rem,
+ * plus the arrow column and the gap of the page index tree, so the titles
+ * line up with the top level entries of the page index */
+.sidebar details.collapse-panel > summary.collapse-header:not(.without-arrow),
+#extranav-toc details.collapse-panel > summary.collapse-header:not(.without-arrow) {
+    padding-left: 3.4rem;
 }
 
 .collapse-header,
