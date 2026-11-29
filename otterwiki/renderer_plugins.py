@@ -843,17 +843,19 @@ class mistunePluginWikiLink:
 
 
 class mistunePluginFrontmatter:
-    FRONTMATTER_PATTERN = re.compile(r'^---\n(.*?)\n---', re.DOTALL)
     # Pattern for registration with v3's block scanner (re.M only, no DOTALL):
     # - Use \A instead of ^ so frontmatter only matches at the TRUE start of
     #   the document (re.M makes ^ match at every line start, causing false
     #   matches on any --- ... --- separator mid-document)
     # - Use (?s:...) to embed DOTALL so . matches newlines
-    _FRONTMATTER_SCANNER_PATTERN = r'\A---\n(?s:(.*?))\n---[ \t]*(?:\n|\Z)'
+    # - Use a named group, the scanner combines all block rules into one
+    #   pattern, so positional group numbers are not stable
+    _FRONTMATTER_SCANNER_PATTERN = (
+        r'\A---\n(?s:(?P<frontmatter_text>.*?))\n---[ \t]*(?:\n|\Z)'
+    )
 
     def parse_frontmatter(self, block, m, state):
-        m2 = self.FRONTMATTER_PATTERN.match(m.group(0))
-        frontmatter = m2.group(1) if m2 else ""
+        frontmatter = m.group('frontmatter_text')
         try:
             if 'frontmatter' not in state.env:
                 frontmatter_data = yaml.safe_load(frontmatter)
