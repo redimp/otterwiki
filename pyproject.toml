@@ -53,7 +53,7 @@ Issues = "https://github.com/redimp/otterwiki/issues/"
 dev = [
     "coverage",
     "pytest",
-    "black",
+    "black==26.10.1",
     "tox",
     "tbump",
     "rjsmin",

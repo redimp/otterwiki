@@ -63,7 +63,7 @@ coverage: venv
 	venv/bin/coverage html
 
 black:
-	venv/bin/black setup.py otterwiki/ tests/
+	venv/bin/black setup.py otterwiki/ tests/ docs/
 
 sdist: venv test
 	venv/bin/python setup.py sdist

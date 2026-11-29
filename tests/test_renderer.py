@@ -91,43 +91,35 @@ Paragraph2.
 
 
 def test_codeblock_backticks():
-    html, _, _ = render.markdown(
-        """```
+    html, _, _ = render.markdown("""```
 abc
-```"""
-    )
+```""")
     pre_code = BeautifulSoup(html, "html.parser").find(
         'pre', {'class': 'code'}
     )
     assert pre_code is not None
     assert 'abc' in pre_code.text
     # test highlight
-    html, _, _ = render.markdown(
-        """```python
+    html, _, _ = render.markdown("""```python
 n = 0
-```"""
-    )
+```""")
     assert '<div class="highlight">' in html
     pre_code = BeautifulSoup(html, "html.parser").find('pre')
     assert pre_code is not None
     assert pre_code.text.startswith('n = 0')
     # test missing lexer
-    html, _, _ = render.markdown(
-        """```non_existing_lexer
+    html, _, _ = render.markdown("""```non_existing_lexer
 n = 0
-```"""
-    )
+```""")
     pre_code = BeautifulSoup(html, "html.parser").find(
         'pre', {'class': 'code'}
     )
     assert pre_code is not None
     assert pre_code.text.startswith('non_existing_lexer')
     # test highlight with line numbers
-    html, _, _ = render.markdown(
-        """```python=
+    html, _, _ = render.markdown("""```python=
 n = 2
-```"""
-    )
+```""")
     assert '<table class="highlighttable">' in html
     table_code = BeautifulSoup(html, "html.parser").find(
         'table', attrs={"class": "highlighttable"}
@@ -1261,11 +1253,8 @@ graph TD;
 ```
 """
     html, _, _ = render.markdown(md)
-    assert (
-        """<pre class="mermaid">graph TD;
-    A--&gt;B;\n</pre>"""
-        in html
-    )
+    assert """<pre class="mermaid">graph TD;
+    A--&gt;B;\n</pre>""" in html
 
 
 def test_pygments_render_python_doublebracket():
@@ -1301,11 +1290,8 @@ def test_indent_preformatted_issue206():
     html, _, _ = render.markdown(md)
     pre = BeautifulSoup(html, "html.parser").find('pre')
     assert pre
-    assert (
-        """ Hello :) This is at 5 spaces.
- 5 spaces here as well."""
-        == pre.text
-    )
+    assert """ Hello :) This is at 5 spaces.
+ 5 spaces here as well.""" == pre.text
     # backtick block
     md = """# Code block
 
@@ -1317,11 +1303,8 @@ def test_indent_preformatted_issue206():
     html, _, _ = render.markdown(md)
     pre = BeautifulSoup(html, "html.parser").find('pre')
     assert pre
-    assert (
-        """ One leading space here
-  and two here.\n"""
-        == pre.text
-    )
+    assert """ One leading space here
+  and two here.\n""" == pre.text
 
     # backtick block with language
     md = """# Code block
@@ -1336,11 +1319,8 @@ def test_indent_preformatted_issue206():
         'div', {'class': 'highlight'}
     )
     assert code
-    assert (
-        """ int main(int argc, char **argv) {
-  }\n"""
-        == code.text
-    )
+    assert """ int main(int argc, char **argv) {
+  }\n""" == code.text
 
 
 def test_indent_preformatted_issue212():

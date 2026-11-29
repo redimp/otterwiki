@@ -11,7 +11,6 @@ import re
 import pytest
 from flask.testing import FlaskClient
 
-
 # ---------------------------------------------------------------------------
 # Fixtures -- raw client (no automatic CSRF token injection)
 # ---------------------------------------------------------------------------
