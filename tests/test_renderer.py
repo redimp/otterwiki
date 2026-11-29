@@ -1431,6 +1431,31 @@ title: Title from frontmatter
 """
     html, _, _ = render.markdown(md)
     assert "<p></p>" not in html
+    assert re.search(r'</details>\s*<h1 id="heading">', html)
+
+
+def test_frontmatter_only_does_not_add_empty_paragraph():
+    for md in [
+        "---\ntitle: Title from frontmatter\n---",
+        "---\ntitle: Title from frontmatter\n---\n",
+        "---\ntitle: Title from frontmatter\n---  \n",
+    ]:
+        html, _, _ = render.markdown(md)
+        assert '<details class="collapse-panel" id="frontmatter">' in html
+        assert "<h1>Title from frontmatter</h1>" in html
+        assert "<p></p>" not in html
+
+
+def test_frontmatter_closing_delimiter_must_be_three_dashes():
+    md = """---
+title: Not frontmatter
+----
+# Heading
+"""
+    html, _, _ = render.markdown(md)
+    assert 'id="frontmatter"' not in html
+    assert "<p>-</p>" not in html
+    assert '<h1 id="heading">' in html
 
 
 def test_library_requirements_mermaid():
