@@ -58,7 +58,7 @@ def test_pageindex_natural_sort(create_app, req_ctx):
     def titles():
         return [title for title, _, _ in PageIndex("stages").pages()]
 
-    create_app.config["SIDEBAR_MENUTREE_NATURAL_SORT"] = False
+    create_app.config["PAGE_INDEX_NATURAL_SORT"] = False
     assert titles() == [
         "Stage 1",
         "Stage 10",
@@ -67,7 +67,7 @@ def test_pageindex_natural_sort(create_app, req_ctx):
         "Stage 9",
     ]
 
-    create_app.config["SIDEBAR_MENUTREE_NATURAL_SORT"] = True
+    create_app.config["PAGE_INDEX_NATURAL_SORT"] = True
     try:
         assert titles() == [
             "Stage 1",
@@ -77,4 +77,4 @@ def test_pageindex_natural_sort(create_app, req_ctx):
             "Stage 11",
         ]
     finally:
-        create_app.config["SIDEBAR_MENUTREE_NATURAL_SORT"] = False
+        create_app.config["PAGE_INDEX_NATURAL_SORT"] = False

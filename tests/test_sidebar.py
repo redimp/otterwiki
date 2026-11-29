@@ -538,7 +538,7 @@ def test_sidebar_menutree_lists_internal_directory_symlink_as_leaf(
     assert "folder" not in directories_only["shortcuts"].children
 
 
-def test_sidebar_menutree_natural_sort(create_app, req_ctx):
+def test_page_index_natural_sort(create_app, req_ctx):
     from otterwiki.sidebar import SidebarPageIndex
 
     storage = create_app.storage
@@ -555,13 +555,13 @@ def test_sidebar_menutree_natural_sort(create_app, req_ctx):
         storage.store(name, "content", author=("Test", "test@example.org"))
 
     try:
-        create_app.config["SIDEBAR_MENUTREE_NATURAL_SORT"] = False
+        create_app.config["PAGE_INDEX_NATURAL_SORT"] = False
         tree = SidebarPageIndex(path="/", mode="SORTED").query()
         assert list(tree.keys()).index("stage 10") < list(tree.keys()).index(
             "stage 2"
         )
 
-        create_app.config["SIDEBAR_MENUTREE_NATURAL_SORT"] = True
+        create_app.config["PAGE_INDEX_NATURAL_SORT"] = True
         tree = SidebarPageIndex(path="/", mode="SORTED").query()
         # case insensitive, numeric, directories not preferred
         assert list(tree.keys()) == [
@@ -586,4 +586,4 @@ def test_sidebar_menutree_natural_sort(create_app, req_ctx):
             "stage 10",
         ]
     finally:
-        create_app.config["SIDEBAR_MENUTREE_NATURAL_SORT"] = False
+        create_app.config["PAGE_INDEX_NATURAL_SORT"] = False

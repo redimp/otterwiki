@@ -256,7 +256,7 @@ class SidebarPageIndex:
                 sort_key = sort_by_lower_directories
             else:
                 sort_key = sort_by_ignore_case_directories
-        if app.config["SIDEBAR_MENUTREE_NATURAL_SORT"]:
+        if app.config["PAGE_INDEX_NATURAL_SORT"]:
             if self.mode in ["DIRECTORIES_GROUPED"]:
                 sort_key = sort_by_natural_directories
             else:
