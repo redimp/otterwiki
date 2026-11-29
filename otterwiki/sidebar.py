@@ -16,6 +16,7 @@ from otterwiki.util import (
     join_path,
     empty,
     natural_sort_key,
+    NaturalSortKey,
 )
 from otterwiki.helper import (
     url_for,
@@ -223,12 +224,12 @@ class SidebarPageIndex:
 
         def sort_by_natural(
             key: tuple[str, SidebarPageIndexEntry],
-        ) -> tuple[tuple[int | str, ...], str]:
+        ) -> NaturalSortKey:
             return natural_sort_key(key[0])
 
         def sort_by_natural_directories(
             key: tuple[str, SidebarPageIndexEntry],
-        ) -> tuple[bool, tuple[tuple[int | str, ...], str]]:
+        ) -> tuple[bool, NaturalSortKey]:
             return (len(key[1].children) == 0, natural_sort_key(key[0]))
 
         # filter entries
