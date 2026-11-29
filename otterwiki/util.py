@@ -25,6 +25,10 @@ cursormagicword = "CuRsoRm4g1cW0Rd"
 _NATURAL_SORT_WHITESPACE = re.compile(r"\s+")
 _NATURAL_SORT_DIGITS = re.compile(r"(\d+)")
 
+# The key types returned by natural_sort_key() and natural_path_key().
+NaturalSortKey = Tuple[Tuple[int | Tuple[int, str], ...], str]
+NaturalPathKey = Tuple[NaturalSortKey, ...]
+
 
 def ttl_lru_cache(ttl: int = 60, maxsize: int = 128):
     """
@@ -171,7 +175,7 @@ def split_path(path: str) -> List[str]:
     return split_path(head) + [tail]
 
 
-def natural_sort_key(s: str) -> tuple[tuple[int | tuple[int, str], ...], str]:
+def natural_sort_key(s: str) -> NaturalSortKey:
     """The key for a case insensitive alphanumeric natural sort.
 
     Runs of digits are compared as integers, runs of whitespace count as
@@ -183,24 +187,22 @@ def natural_sort_key(s: str) -> tuple[tuple[int | tuple[int, str], ...], str]:
     normalized = _NATURAL_SORT_WHITESPACE.sub(" ", s.casefold()).replace(
         "_", "."
     )
-    _: list[str] = _NATURAL_SORT_DIGITS.split(normalized)
+    parts: list[str] = _NATURAL_SORT_DIGITS.split(normalized)
     # re.split with a capturing group puts the text at even and the digits
     # at odd indexes, so ints and (rank, text) tuples always line up.
-    last = len(_) - 1
+    last = len(parts) - 1
     chunks = tuple(
         (
             int(chunk)
             if i % 2
             else (1 if chunk == "." and 0 < i < last else 0, chunk)
         )
-        for i, chunk in enumerate(_)
+        for i, chunk in enumerate(parts)
     )
     return (chunks, s)
 
 
-def natural_path_key(
-    path: str,
-) -> tuple[tuple[tuple[int | tuple[int, str], ...], str], ...]:
+def natural_path_key(path: str) -> NaturalPathKey:
     """The key for sorting file paths naturally, component by component.
 
     A trailing ".md" is ignored, so a page sorts directly before its subpages.
