@@ -7,6 +7,72 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 <!-- insertion marker -->
 
+## [v2.28.0](https://github.com/redimp/otterwiki/releases/tag/v2.28.0) - 2026-11-29
+
+<small>[Compare with v2.27.0](https://github.com/redimp/otterwiki/compare/v2.27.0...v2.28.0)</small>
+
+### Security Fixes
+
+- Prevent CSRF on the git http server
+  ([e164969](https://github.com/redimp/otterwiki/commit/e164969)).
+  Thanks to @boy00720 for reaching out and reporting this issue.
+- Do not leak registered emails via the confirmation link
+  ([4c19527](https://github.com/redimp/otterwiki/commit/4c19527)).
+  Thanks to @boy00720 for reaching out and reporting this issue.
+
+### Features
+
+- Add a natural sort option for the sidebar and page indexes,
+  [#618](https://github.com/redimp/otterwiki/pull/618) by @SunsetOrange
+  ([5a740a6](https://github.com/redimp/otterwiki/commit/5a740a6),
+  [eb24032](https://github.com/redimp/otterwiki/commit/eb24032),
+  [6bc51d2](https://github.com/redimp/otterwiki/commit/6bc51d2),
+  [8780c79](https://github.com/redimp/otterwiki/commit/8780c79),
+  [b7a856e](https://github.com/redimp/otterwiki/commit/b7a856e)).
+- Use the first header as page name when the letters match
+  ([0ecb1db](https://github.com/redimp/otterwiki/commit/0ecb1db)).
+- Add TREAT_HYPHEN_AS_SPACE_FOR_TITLES option, see #610
+  ([f7d61c2](https://github.com/redimp/otterwiki/commit/f7d61c2)).
+
+### Bug Fixes
+
+- Fix magic word in preview of code blocks with language, see #607
+  ([a8de424](https://github.com/redimp/otterwiki/commit/a8de424)).
+- Send admin notification only once on email confirmation, see #608
+  ([32c0175](https://github.com/redimp/otterwiki/commit/32c0175)).
+- Update WikiLinks to subpages when renaming with backlinks,
+  [#605](https://github.com/redimp/otterwiki/pull/605) by @jayhemnani9910
+  ([edcff73](https://github.com/redimp/otterwiki/commit/edcff73)).
+- Reach pages with dots in the filename via the .md suffix, also in
+  housekeeping, diff and hooks, see #612
+  ([3903fe2](https://github.com/redimp/otterwiki/commit/3903fe2),
+  [b76a41f](https://github.com/redimp/otterwiki/commit/b76a41f)).
+- Align h2 with h1 and set h1 apart in the ToC, see #611
+  ([fdd9ee2](https://github.com/redimp/otterwiki/commit/fdd9ee2)).
+- Wrap long inline code instead of overflowing, see #615
+  ([24835d8](https://github.com/redimp/otterwiki/commit/24835d8)).
+- Catch the builtin TimeoutError in the regex search
+  ([f2000bf](https://github.com/redimp/otterwiki/commit/f2000bf)).
+  Thanks to @adityasunny06help-coder for reaching out and reporting this issue.
+- Unify the sidebar arrows and tighten the page index spacing
+  ([f2cc1f9](https://github.com/redimp/otterwiki/commit/f2cc1f9)).
+- Avoid empty paragraph after frontmatter,
+  [#614](https://github.com/redimp/otterwiki/pull/614) by @draarivpatel-ui
+  ([593b51e](https://github.com/redimp/otterwiki/commit/593b51e),
+  [ff54df9](https://github.com/redimp/otterwiki/commit/ff54df9)).
+
+### Refactoring
+
+- Simplify the dotted pagepath helpers
+  ([c8b16dc](https://github.com/redimp/otterwiki/commit/c8b16dc)).
+
+### Dependencies
+
+- Bump mistune from 3.3.3 to 3.3.4, see #616
+  ([90b39af](https://github.com/redimp/otterwiki/commit/90b39af) by @dependabot).
+- Bump regex from 2026.2.28 to 2026.11.24
+  ([2b3b5fc](https://github.com/redimp/otterwiki/commit/2b3b5fc)).
+
 ## [v2.27.0](https://github.com/redimp/otterwiki/releases/tag/v2.27.0) - 2026-11-15
 
 <small>[Compare with v2.26.3](https://github.com/redimp/otterwiki/compare/v2.26.3...v2.27.0)</small>
