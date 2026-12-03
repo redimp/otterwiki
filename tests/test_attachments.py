@@ -121,6 +121,61 @@ def test_thumbnail(test_client):
     assert response.status_code == 200
 
 
+def test_resize_does_not_enlarge(test_client):
+    import PIL.Image
+
+    # attachment1.gif is 1x1, resize must never enlarge it
+    for query in [
+        "width=3000",
+        "height=3000",
+        "width=3000&height=3000",
+    ]:
+        response = test_client.get(f"/Test/attachment1.gif?{query}")
+        assert response.status_code == 200
+        image = PIL.Image.open(BytesIO(response.data))
+        assert image.size == (1, 1)
+
+
+def test_resize_downscale(test_client):
+    import PIL.Image
+
+    buffer = BytesIO()
+    PIL.Image.new("RGB", (40, 20)).save(buffer, format="PNG")
+    test_client._app.storage.store(
+        "test/wide.png",
+        content=buffer.getvalue(),
+        author=("Example Author", "mail@example.com"),
+        message="wide.png",
+        mode="wb",
+    )
+    for query, expected in [
+        ("width=20", (20, 10)),
+        ("height=10", (20, 10)),
+        ("width=10&height=10", (10, 10)),
+        ("width=1", (1, 1)),
+        ("width=80", (40, 20)),
+        ("width=80&height=5", (40, 5)),
+    ]:
+        response = test_client.get(f"/Test/wide.png?{query}")
+        assert response.status_code == 200
+        image = PIL.Image.open(BytesIO(response.data))
+        assert image.size == expected
+
+
+def test_resize_invalid_dimensions(test_client):
+    for query in [
+        "width=0",
+        "width=-5",
+        "height=0",
+        "height=-5",
+        "size=0",
+        "size=-3",
+        "thumbnail=0",
+    ]:
+        response = test_client.get(f"/Test/attachment1.gif?{query}")
+        assert response.status_code == 400
+
+
 def test_thumbnail_svg(test_client):
     # SVG cannot be processed by PIL; the original file must be served
     response = test_client.get("/Test/attachment2.svg?thumbnail")

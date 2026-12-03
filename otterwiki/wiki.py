@@ -1934,11 +1934,20 @@ class Attachment:
         if self.mimetype == "image/svg+xml":
             return self.get()
 
+        # reject non-positive dimensions
+        if any(v is not None and v < 1 for v in (size, width, height)):
+            abort(400)
+
         t_start = timer()
         image = PIL.Image.open(BytesIO(storage.load(self.filepath, mode="rb")))
         # store image information
         aspect_ratio = image.width / image.height
         orig_format = image.format
+        # never enlarge the image beyond its original dimensions
+        if width is not None:
+            width = min(width, image.width)
+        if height is not None:
+            height = min(height, image.height)
         if width is None and height is None:
             # Only size is set, keep the original behavior
             image.thumbnail(
@@ -1946,14 +1955,14 @@ class Attachment:
             )
         elif width is not None and height is None:
             # Width is set, calculate height to preserve aspect ratio
-            new_height = int(width / aspect_ratio)
+            new_height = max(1, int(width / aspect_ratio))
             image = image.resize(
                 (width, new_height), resample=PIL.Image.Resampling.LANCZOS
             )
             image.format = orig_format
         elif width is None and height is not None:
             # Height is set, calculate width to preserve aspect ratio
-            new_width = int(height * aspect_ratio)
+            new_width = max(1, int(height * aspect_ratio))
             image = image.resize(
                 (new_width, height), resample=PIL.Image.Resampling.LANCZOS
             )
