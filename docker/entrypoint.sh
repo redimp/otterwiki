@@ -72,8 +72,11 @@ echo "server {
 " > /etc/nginx/sites-enabled/default
 
 if [ ! -z "${REAL_IP_FROM}" ]; then
-echo "    set_real_ip_from $REAL_IP_FROM;
-    real_ip_header X-Real-IP;
+# REAL_IP_FROM may hold a comma or space separated list of addresses
+for IP in $(echo "$REAL_IP_FROM" | tr ',' ' '); do
+echo "    set_real_ip_from $IP;" >> /etc/nginx/sites-enabled/default
+done
+echo "    real_ip_header X-Real-IP;
     real_ip_recursive on;" >> /etc/nginx/sites-enabled/default
 fi
 
