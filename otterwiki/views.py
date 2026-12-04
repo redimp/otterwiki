@@ -619,7 +619,11 @@ def save(path):
     p = Page(path)
     # and save
     return p.save(
-        content=content, commit=commit, author=otterwiki.auth.get_author()
+        content=content,
+        commit=commit,
+        author=otterwiki.auth.get_author(),
+        # the revision the editor was opened with
+        revision=request.form.get("revision"),
     )
 
 

@@ -470,3 +470,118 @@ def test_draft_without_changes_shows_buttons(app_with_user, test_client):
     assert 'id="draft-diff"' not in html
     assert 'value="Continue editing draft"' in html
     assert 'value="Discard draft, edit latest version"' in html
+
+
+def save_from_editor(test_client, pagepath, content, revision):
+    return test_client.post(
+        "/{}/save".format(pagepath),
+        data={"content": content, "commit": "commit", "revision": revision},
+        follow_redirects=True,
+    )
+
+
+def page_source(test_client, pagepath):
+    return test_client.get("/{}/source".format(pagepath)).data.decode()
+
+
+def test_save_conflict(app_with_user, test_client):
+    assert app_with_user
+    from otterwiki.models import Drafts
+
+    login(test_client)
+
+    pagepath = "test_save_conflict"
+    save_page(test_client, pagepath, "# Conflict\n\nitem 1\n")
+    base_revision = page_revision(pagepath)
+
+    # two editors opened with the same revision
+    rv = save_from_editor(
+        test_client, pagepath, "# Conflict\n\nitem 1\nitem 2\n", base_revision
+    )
+    assert "Conflict saved." in rv.data.decode()
+    rv = save_from_editor(
+        test_client, pagepath, "# Conflict\n\nitem 1\nitem 3\n", base_revision
+    )
+    assert rv.status_code == 200
+    html = rv.data.decode()
+    assert "has been changed while you were editing" in html
+    assert "has been changed since the draft was started" in html
+    # the first save is kept, the second is a draft
+    assert "item 2" in page_source(test_client, pagepath)
+    assert "item 3" not in page_source(test_client, pagepath)
+    draft = Drafts.query.filter_by(pagepath=pagepath).first()
+    assert draft is not None
+    assert "item 3" in draft.content
+    assert draft.revision == base_revision
+
+    # continue editing the draft, saving it overwrites the changes
+    rv = test_client.post("/{}/edit".format(pagepath), data={"draft": "edit"})
+    html = rv.data.decode()
+    assert 'name="revision" value="{}"'.format(page_revision(pagepath)) in html
+    rv = save_from_editor(
+        test_client,
+        pagepath,
+        "# Conflict\n\nitem 1\nitem 3\n",
+        page_revision(pagepath),
+    )
+    assert "Conflict saved." in rv.data.decode()
+    assert "item 3" in page_source(test_client, pagepath)
+    assert len(Drafts.query.filter_by(pagepath=pagepath).all()) == 0
+
+
+def test_save_conflict_new_page(app_with_user, test_client):
+    assert app_with_user
+    from otterwiki.models import Drafts
+
+    login(test_client)
+
+    pagepath = "test_save_conflict_new_page"
+    # the editor of a new page has an empty revision
+    rv = test_client.get("/{}/edit".format(pagepath))
+    assert 'name="revision" value=""' in rv.data.decode()
+    # two editors create the same page
+    save_from_editor(test_client, pagepath, "# New\n\nfirst\n", "")
+    rv = save_from_editor(test_client, pagepath, "# New\n\nsecond\n", "")
+    html = rv.data.decode()
+    assert "has been changed while you were editing" in html
+    assert "first" in page_source(test_client, pagepath)
+    assert "second" not in page_source(test_client, pagepath)
+    draft = Drafts.query.filter_by(pagepath=pagepath).first()
+    assert draft is not None
+    assert "second" in draft.content
+    # clean up
+    Drafts.query.filter_by(pagepath=pagepath).delete()
+
+
+def test_save_conflict_deleted_page(app_with_user, test_client):
+    assert app_with_user
+    from otterwiki.models import Drafts
+
+    login(test_client)
+
+    pagepath = "test_save_conflict_deleted"
+    save_page(test_client, pagepath, "# Deleted\n\nfirst line\n")
+    base_revision = page_revision(pagepath)
+    rv = test_client.post(
+        "/{}/delete".format(pagepath),
+        data={"message": "delete page"},
+        follow_redirects=True,
+    )
+    assert rv.status_code == 200
+
+    rv = save_from_editor(
+        test_client,
+        pagepath,
+        "# Deleted\n\nfirst line\nsecond line\n",
+        base_revision,
+    )
+    html = rv.data.decode()
+    assert "has been changed while you were editing" in html
+    assert "has been deleted since the draft was started" in html
+    rv = test_client.get("/{}/source".format(pagepath))
+    assert rv.status_code == 404
+    draft = Drafts.query.filter_by(pagepath=pagepath).first()
+    assert draft is not None
+    assert "second line" in draft.content
+    # clean up
+    Drafts.query.filter_by(pagepath=pagepath).delete()
