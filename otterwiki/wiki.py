@@ -786,6 +786,8 @@ class Page:
             )
         )
         revision = self.metadata.get("revision", "") if self.metadata else ""
+        # saving checks that the page has not been changed since this revision
+        save_revision = revision
         if draft is not None:
             # the revision the draft is based on, empty for a new page
             draft_revision = draft.revision or ""
@@ -845,6 +847,7 @@ class Page:
             cursor_line=cursor_line,
             cursor_ch=cursor_ch,
             revision=revision,
+            save_revision=save_revision,
             force_load_libraries=True,
             embedding_info=embedding_info,
         )
@@ -915,9 +918,28 @@ class Page:
             ),
         )
 
-    def save(self, content, commit, author):
+    def save(self, content, commit, author, revision=None):
         if not has_permission("WRITE"):
             abort(403)
+
+        # the page has been changed since the editor was opened (an empty
+        # revision means the page did not exist), keep the content as draft
+        # and let the user decide
+        current_revision = (
+            self.metadata.get("revision", "") if self.metadata else ""
+        )
+        if revision is not None and revision != current_revision:
+            result = self.save_draft(
+                author=author, content=content, revision=revision
+            )
+            if result["status"] == "draft saved":
+                toast(
+                    "{} has been changed while you were editing. "
+                    "Your changes have not been saved, they are kept "
+                    "as a draft.".format(self.pagename_full),
+                    "warning",
+                )
+                return redirect(url_for("edit", path=self.pagepath))
 
         if app.config["COMMIT_MESSAGE"].upper() == "DISABLED":
             commit = strftime(
