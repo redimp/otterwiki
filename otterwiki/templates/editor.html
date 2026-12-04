@@ -374,6 +374,7 @@
       <input id="save_content" type="hidden" name="content" value="">
       <input id="save_cursor_line" type="hidden" name="cursor_line" value="" />
       <input id="save_cursor_ch" type="hidden" name="cursor_ch" value="" />
+      <input type="hidden" name="revision" value="{{ save_revision }}" />
         <div class="form-group">
 {%if config["COMMIT_MESSAGE"] == "REQUIRED"%}
             <label for="commit-message" class="required">Commit Message</label>
@@ -491,6 +492,7 @@
 <input id="save_content" type="hidden" name="content" value="">
 <input id="save_cursor_line" type="hidden" name="cursor_line" value="" />
 <input id="save_cursor_ch" type="hidden" name="cursor_ch" value="" />
+<input type="hidden" name="revision" value="{{ save_revision }}" />
 <button id="save-page-btn" class="btn btn-success mr-5" title="Save"><i class="fas fa-save"></i></button>
 <input name="commit" type="hidden" value="">
 </form>
