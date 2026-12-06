@@ -204,7 +204,29 @@ class RepositoryManager:
                 app.logger.info(
                     f"[RepositoryManager] Pulling from remote: {remote_url}"
                 )
-                result = self.storage.repo.git.pull(remote_url, current_branch)
+                # Merge when both sides have new commits. Without --no-rebase,
+                # git >= 2.27 refuses to pull divergent branches. The merge
+                # commit needs an identity, which may not be configured.
+                try:
+                    result = self.storage.repo.git.pull(
+                        "--no-rebase",
+                        "--no-edit",
+                        remote_url,
+                        current_branch,
+                        env={
+                            "GIT_AUTHOR_NAME": "Otterwiki Robot",
+                            "GIT_AUTHOR_EMAIL": "noreply@otterwiki",
+                            "GIT_COMMITTER_NAME": "Otterwiki Robot",
+                            "GIT_COMMITTER_EMAIL": "noreply@otterwiki",
+                        },
+                    )
+                except Exception:
+                    # don't leave conflict markers in the wiki
+                    try:
+                        self.storage.repo.git.merge("--abort")
+                    except Exception:
+                        pass
+                    raise
                 if result:
                     app.logger.info(
                         f"[RepositoryManager] Pull result: {result}"
