@@ -270,6 +270,58 @@ class TestGitRemotePush:
 class TestGitRemotePull:
     """Test Git remote pull functionality."""
 
+    def test_pull_merges_divergent_branches(
+        self, create_app, tmp_path, monkeypatch
+    ):
+        """Pull works when both the wiki and the remote have new commits."""
+        import subprocess
+        from otterwiki.gitstorage import GitStorage
+        from otterwiki.repomgmt import RepositoryManager
+
+        # no git identity configured, like in the docker image
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+        def git(*args, cwd):
+            subprocess.run(["git", *args], cwd=cwd, check=True)
+
+        storage = GitStorage(str(tmp_path / "wiki"), initialize=True)
+        storage.store(
+            "home.md", "# Home\n", message="init", author=("A", "a@x")
+        )
+        branch = storage.repo.active_branch.name
+        remote = tmp_path / "remote.git"
+        git("init", "-q", "--bare", "-b", branch, str(remote), cwd=tmp_path)
+        manager = RepositoryManager(storage)
+        assert manager.push_to_remote(str(remote))[0]
+
+        # a commit on the remote ...
+        clone = tmp_path / "clone"
+        git("clone", "-q", str(remote), str(clone), cwd=tmp_path)
+        (clone / "notes.md").write_text("# Notes\n")
+        git("add", "notes.md", cwd=clone)
+        git(
+            "-c",
+            "user.name=B",
+            "-c",
+            "user.email=b@x",
+            "commit",
+            "-qm",
+            "notes",
+            cwd=clone,
+        )
+        git("push", "-q", "origin", branch, cwd=clone)
+        # ... and one in the wiki
+        storage.store(
+            "other.md", "# Other\n", message="other", author=("A", "a@x")
+        )
+
+        success, message = manager.pull_from_remote(str(remote))
+        assert success, message
+        assert storage.exists("notes.md")
+        assert storage.exists("other.md")
+        assert manager.push_to_remote(str(remote))[0]
+
     def _enable_pull_feature(self, admin_client, test_data):
         """Helper to enable pull feature with test data."""
         return admin_client.post(
