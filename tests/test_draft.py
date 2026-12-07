@@ -475,7 +475,13 @@ def test_draft_without_changes_shows_buttons(app_with_user, test_client):
 def save_from_editor(test_client, pagepath, content, revision):
     return test_client.post(
         "/{}/save".format(pagepath),
-        data={"content": content, "commit": "commit", "revision": revision},
+        data={
+            "content": content,
+            "commit": "commit",
+            "revision": revision,
+            "cursor_line": "3",
+            "cursor_ch": "4",
+        },
         follow_redirects=True,
     )
 
@@ -513,6 +519,8 @@ def test_save_conflict(app_with_user, test_client):
     assert draft is not None
     assert "item 3" in draft.content
     assert draft.revision == base_revision
+    # the draft keeps where the cursor was
+    assert (draft.cursor_line, draft.cursor_ch) == (3, 4)
 
     # continue editing the draft, saving it overwrites the changes
     rv = test_client.post("/{}/edit".format(pagepath), data={"draft": "edit"})
@@ -550,7 +558,10 @@ def test_save_conflict_new_page(app_with_user, test_client):
     assert draft is not None
     assert "second" in draft.content
     # clean up
+    from otterwiki.server import db
+
     Drafts.query.filter_by(pagepath=pagepath).delete()
+    db.session.commit()
 
 
 def test_save_conflict_deleted_page(app_with_user, test_client):
@@ -584,4 +595,7 @@ def test_save_conflict_deleted_page(app_with_user, test_client):
     assert draft is not None
     assert "second line" in draft.content
     # clean up
+    from otterwiki.server import db
+
     Drafts.query.filter_by(pagepath=pagepath).delete()
+    db.session.commit()
