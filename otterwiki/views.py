@@ -624,6 +624,8 @@ def save(path):
         author=otterwiki.auth.get_author(),
         # the revision the editor was opened with
         revision=request.form.get("revision"),
+        cursor_line=request.form.get("cursor_line", 0),
+        cursor_ch=request.form.get("cursor_ch", 0),
     )
 
 

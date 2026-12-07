@@ -918,7 +918,15 @@ class Page:
             ),
         )
 
-    def save(self, content, commit, author, revision=None):
+    def save(
+        self,
+        content,
+        commit,
+        author,
+        revision=None,
+        cursor_line=0,
+        cursor_ch=0,
+    ):
         if not has_permission("WRITE"):
             abort(403)
 
@@ -930,7 +938,11 @@ class Page:
         )
         if revision is not None and revision != current_revision:
             result = self.save_draft(
-                author=author, content=content, revision=revision
+                author=author,
+                content=content,
+                revision=revision,
+                cursor_line=cursor_line,
+                cursor_ch=cursor_ch,
             )
             if result["status"] == "draft saved":
                 toast(
@@ -940,6 +952,9 @@ class Page:
                     "warning",
                 )
                 return redirect(url_for("edit", path=self.pagepath))
+            # otherwise the content is the same as the current page, the
+            # draft was discarded and storage.store() below reports that
+            # nothing changed
 
         if app.config["COMMIT_MESSAGE"].upper() == "DISABLED":
             commit = strftime(
