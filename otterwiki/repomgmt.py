@@ -275,6 +275,8 @@ class RepositoryManager:
                 f"Merge branch '{branch}' of the remote repository",
                 parent_commits=[ours, theirs],
                 head=False,
+                # the committer comes from the git config, as for page saves
+                author=git.Actor("Otterwiki Robot", "noreply@otterwiki"),
             )
         return repo.git.merge("--ff-only", target.hexsha)
 

@@ -331,7 +331,9 @@ class TestGitRemotePull:
         assert success, message
         assert storage.exists("notes.md")
         assert storage.exists("other.md")
-        assert len(storage.repo.head.commit.parents) == 2
+        merge = storage.repo.head.commit
+        assert len(merge.parents) == 2
+        assert merge.author.name == "Otterwiki Robot"
         assert manager.push_to_remote(remote)[0]
 
     def test_pull_merges_with_pull_ff_only(self, diverged):
@@ -346,6 +348,20 @@ class TestGitRemotePull:
         success, message = manager.pull_from_remote(remote)
         assert success, message
         assert storage.exists("notes.md")
+
+    def test_pull_merge_uses_the_configured_committer(self, diverged):
+        """A configured git identity is kept for the merge commit."""
+        remote_commit, storage, manager, remote = diverged
+        storage.repo.git.config("user.name", "Operator")
+        storage.repo.git.config("user.email", "op@example.com")
+        remote_commit("notes.md", "# Notes\n")
+        storage.store(
+            "other.md", "# Other\n", message="other", author=("A", "a@x")
+        )
+
+        success, message = manager.pull_from_remote(remote)
+        assert success, message
+        assert storage.repo.head.commit.committer.name == "Operator"
 
     def test_pull_with_a_conflict_changes_nothing(self, diverged):
         """A conflicting pull fails and leaves the wiki as it was."""
