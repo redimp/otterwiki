@@ -6,6 +6,8 @@ import tempfile
 import stat
 from threading import Thread, Lock
 
+import git
+
 
 def sanitize_ssh_key(private_key):
     """
@@ -204,29 +206,7 @@ class RepositoryManager:
                 app.logger.info(
                     f"[RepositoryManager] Pulling from remote: {remote_url}"
                 )
-                # Merge when both sides have new commits. Without --no-rebase,
-                # git >= 2.27 refuses to pull divergent branches. The merge
-                # commit needs an identity, which may not be configured.
-                try:
-                    result = self.storage.repo.git.pull(
-                        "--no-rebase",
-                        "--no-edit",
-                        remote_url,
-                        current_branch,
-                        env={
-                            "GIT_AUTHOR_NAME": "Otterwiki Robot",
-                            "GIT_AUTHOR_EMAIL": "noreply@otterwiki",
-                            "GIT_COMMITTER_NAME": "Otterwiki Robot",
-                            "GIT_COMMITTER_EMAIL": "noreply@otterwiki",
-                        },
-                    )
-                except Exception:
-                    # don't leave conflict markers in the wiki
-                    try:
-                        self.storage.repo.git.merge("--abort")
-                    except Exception:
-                        pass
-                    raise
+                result = self._fetch_and_merge(remote_url, current_branch)
                 if result:
                     app.logger.info(
                         f"[RepositoryManager] Pull result: {result}"
@@ -250,6 +230,53 @@ class RepositoryManager:
                 self._restore_ssh_environment(
                     key_path, original_ssh_command, original_ssh_auth_sock
                 )
+
+    def _fetch_and_merge(self, remote_url, branch):
+        """
+        Fetch the remote branch and bring it into the wiki. When both sides
+        have new commits, the merge is built without the working tree, so a
+        conflict changes nothing and a page saved meanwhile is never part
+        of a half-done merge. The working tree only moves by fast-forwarding
+        to the finished commit, which git refuses if it would overwrite a
+        change that is not committed yet.
+        """
+        repo = self.storage.repo
+        repo.git.fetch(remote_url, branch)
+        ours = repo.head.commit
+        theirs = repo.commit("FETCH_HEAD")
+
+        if repo.is_ancestor(theirs, ours):
+            return "Already up to date."
+        target = theirs
+        if not repo.is_ancestor(ours, theirs):
+            # needs git 2.38 or newer
+            status, out, err = repo.git.merge_tree(
+                "--write-tree",
+                "--name-only",
+                ours.hexsha,
+                theirs.hexsha,
+                with_extended_output=True,
+                with_exceptions=False,
+            )
+            if status == 1:
+                files = out.split("\n\n")[0].splitlines()[1:]
+                raise Exception(
+                    "The wiki and the remote both changed "
+                    + ", ".join(files)
+                    + ". Nothing was pulled."
+                )
+            if status != 0:
+                raise Exception(
+                    f"Merging the remote changes failed: {err or out}"
+                )
+            target = git.Commit.create_from_tree(
+                repo,
+                repo.tree(out.splitlines()[0]),
+                f"Merge branch '{branch}' of the remote repository",
+                parent_commits=[ours, theirs],
+                head=False,
+            )
+        return repo.git.merge("--ff-only", target.hexsha)
 
     def reset_to_remote(self, remote_url, private_key=None):
         """

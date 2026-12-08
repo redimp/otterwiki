@@ -270,16 +270,20 @@ class TestGitRemotePush:
 class TestGitRemotePull:
     """Test Git remote pull functionality."""
 
-    def test_pull_merges_divergent_branches(
-        self, create_app, tmp_path, monkeypatch
-    ):
-        """Pull works when both the wiki and the remote have new commits."""
+    @pytest.fixture
+    def diverged(self, create_app, tmp_path, monkeypatch):
+        """
+        A wiki and a remote that both have a new commit. Returns a function
+        that adds the remote commit, and the storage, manager, remote path.
+        """
         import subprocess
         from otterwiki.gitstorage import GitStorage
         from otterwiki.repomgmt import RepositoryManager
 
         # no git identity configured, like in the docker image
         monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
         monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
 
         def git(*args, cwd):
@@ -295,32 +299,97 @@ class TestGitRemotePull:
         manager = RepositoryManager(storage)
         assert manager.push_to_remote(str(remote))[0]
 
-        # a commit on the remote ...
         clone = tmp_path / "clone"
         git("clone", "-q", str(remote), str(clone), cwd=tmp_path)
-        (clone / "notes.md").write_text("# Notes\n")
-        git("add", "notes.md", cwd=clone)
-        git(
-            "-c",
-            "user.name=B",
-            "-c",
-            "user.email=b@x",
-            "commit",
-            "-qm",
-            "notes",
-            cwd=clone,
-        )
-        git("push", "-q", "origin", branch, cwd=clone)
-        # ... and one in the wiki
+
+        def remote_commit(filename, content):
+            (clone / filename).write_text(content)
+            git("add", filename, cwd=clone)
+            git(
+                "-c",
+                "user.name=B",
+                "-c",
+                "user.email=b@x",
+                "commit",
+                "-qm",
+                filename,
+                cwd=clone,
+            )
+            git("push", "-q", "origin", branch, cwd=clone)
+
+        return remote_commit, storage, manager, str(remote)
+
+    def test_pull_merges_divergent_branches(self, diverged):
+        """Pull works when both the wiki and the remote have new commits."""
+        remote_commit, storage, manager, remote = diverged
+        remote_commit("notes.md", "# Notes\n")
         storage.store(
             "other.md", "# Other\n", message="other", author=("A", "a@x")
         )
 
-        success, message = manager.pull_from_remote(str(remote))
+        success, message = manager.pull_from_remote(remote)
         assert success, message
         assert storage.exists("notes.md")
         assert storage.exists("other.md")
-        assert manager.push_to_remote(str(remote))[0]
+        assert len(storage.repo.head.commit.parents) == 2
+        assert manager.push_to_remote(remote)[0]
+
+    def test_pull_merges_with_pull_ff_only(self, diverged):
+        """pull.ff=only on the server does not stop the merge."""
+        remote_commit, storage, manager, remote = diverged
+        storage.repo.git.config("pull.ff", "only")
+        remote_commit("notes.md", "# Notes\n")
+        storage.store(
+            "other.md", "# Other\n", message="other", author=("A", "a@x")
+        )
+
+        success, message = manager.pull_from_remote(remote)
+        assert success, message
+        assert storage.exists("notes.md")
+
+    def test_pull_with_a_conflict_changes_nothing(self, diverged):
+        """A conflicting pull fails and leaves the wiki as it was."""
+        remote_commit, storage, manager, remote = diverged
+        remote_commit("home.md", "# Home from the remote\n")
+        storage.store(
+            "home.md",
+            "# Home from the wiki\n",
+            message="edit",
+            author=("A", "a@x"),
+        )
+        head = storage.repo.head.commit
+
+        success, message = manager.pull_from_remote(remote)
+        assert not success
+        assert "home.md" in message
+        assert storage.repo.head.commit == head
+        assert storage.load("home.md") == "# Home from the wiki\n"
+        assert not storage.repo.is_dirty(untracked_files=True)
+        assert not os.path.exists(
+            os.path.join(storage.repo.git_dir, "MERGE_HEAD")
+        )
+
+    def test_pull_keeps_a_page_that_is_being_saved(self, diverged):
+        """
+        A pull that would overwrite a change that is not committed yet
+        fails and leaves the change and the history alone.
+        """
+        remote_commit, storage, manager, remote = diverged
+        remote_commit("home.md", "# Home from the remote\n")
+        storage.store(
+            "other.md", "# Other\n", message="other", author=("A", "a@x")
+        )
+        # written and staged, but not committed yet
+        storage.update("home.md", "# Home being saved\n")
+        head = storage.repo.head.commit
+
+        success, message = manager.pull_from_remote(remote)
+        assert not success
+        assert storage.repo.head.commit == head
+        assert storage.load("home.md") == "# Home being saved\n"
+        assert not os.path.exists(
+            os.path.join(storage.repo.git_dir, "MERGE_HEAD")
+        )
 
     def _enable_pull_feature(self, admin_client, test_data):
         """Helper to enable pull feature with test data."""
