@@ -25,6 +25,7 @@ dependencies = [
     "PyYAML==6.0.2",
     "unidiff==0.7.5",
     "beautifulsoup4==4.12.3",
+    "soupsieve==4.1.5",
     "pluggy==1.5.0",
     "regex==2026.11.24",
     "feedgen==1.0.0",
@@ -86,7 +87,7 @@ skip-string-normalization = true
 [tool.tox]
 legacy_tox_ini = """
 [tox]
-envlist = py3{11,12,13}
+envlist = py3{11,12,13,14}
 isolated_build = True
 [testenv]
 deps = pytest

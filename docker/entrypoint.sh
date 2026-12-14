@@ -98,6 +98,8 @@ echo "}" >> /etc/nginx/sites-enabled/default
 for PLUGIN in /app-data/plugins/*/ /plugins/*/; do
     test -d "$PLUGIN" || continue
     echo Installing: $PLUGIN
+    # the image ships without pip, bootstrap it on first use
+    python3 -m pip --version >/dev/null 2>&1 || python3 -m ensurepip --default-pip
     cd "$PLUGIN"
     pip install -U . || echo "Error: Installation of plugin in $PLUGIN failed." >&2
 done
