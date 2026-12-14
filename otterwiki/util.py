@@ -18,6 +18,13 @@ from typing import List, Tuple
 from markupsafe import escape
 from unidiff import PatchSet
 
+# Python's built-in mimetypes table has no entry for XHTML. Without a system
+# /etc/mime.types (e.g. on Alpine) .xhtml files would fall back to
+# application/octet-stream and slip past the attachment force-download list,
+# so register the types browsers render as active content explicitly.
+for _ext in (".xhtml", ".xht", ".xhtm"):
+    mimetypes.add_type("application/xhtml+xml", _ext)
+
 # the cursor magic word which is ignored by the rendering
 cursormagicword = "CuRsoRm4g1cW0Rd"
 
