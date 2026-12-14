@@ -328,6 +328,7 @@ ATTACHMENT_XSS_PAYLOAD = b"<script>alert(document.domain)</script>"
         "poc.html",
         "poc.htm",
         "poc.xhtml",
+        "poc.xht",
         "poc.xml",
         "poc.xsl",
     ],
