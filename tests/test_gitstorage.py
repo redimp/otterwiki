@@ -109,9 +109,16 @@ def test_log_merge_commit(storage):
     assert storage.store(
         "main.md", content="main", author=author, message="main"
     )
-    storage.repo.git.merge(
-        "feature", "--no-ff", "-m", "Merge branch 'feature'"
-    )
+    # the merge commit needs an identity, don't rely on a global git config
+    with storage.repo.git.custom_environment(
+        GIT_AUTHOR_NAME=author[0],
+        GIT_AUTHOR_EMAIL=author[1],
+        GIT_COMMITTER_NAME=author[0],
+        GIT_COMMITTER_EMAIL=author[1],
+    ):
+        storage.repo.git.merge(
+            "feature", "--no-ff", "-m", "Merge branch 'feature'"
+        )
     log = storage.log()
     assert len(log) == 4
     assert log[0]["message"] == "Merge branch 'feature'"
