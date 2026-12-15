@@ -407,6 +407,67 @@ class TestGitRemotePull:
             os.path.join(storage.repo.git_dir, "MERGE_HEAD")
         )
 
+    def test_pull_into_an_empty_wiki(self, diverged, tmp_path):
+        """A wiki without commits gets the remote branch."""
+        from otterwiki.gitstorage import GitStorage
+        from otterwiki.repomgmt import RepositoryManager
+
+        _, _, _, remote = diverged
+        storage = GitStorage(str(tmp_path / "empty"), initialize=True)
+
+        success, message = RepositoryManager(storage).pull_from_remote(remote)
+        assert success, message
+        assert storage.load("home.md") == "# Home\n"
+
+    def test_pull_conflict_names_non_ascii_files(self, diverged):
+        """The conflict message shows non-ASCII names as they are."""
+        remote_commit, storage, manager, remote = diverged
+        remote_commit("bär.md", "# Bär from the remote\n")
+        storage.store(
+            "bär.md",
+            "# Bär from the wiki\n",
+            message="edit",
+            author=("A", "a@x"),
+        )
+
+        success, message = manager.pull_from_remote(remote)
+        assert not success
+        assert "changed bär.md." in message
+
+    def test_pull_when_the_wiki_changes_during_the_pull(
+        self, diverged, monkeypatch
+    ):
+        """
+        A page saved between the merge and the fast-forward stops the pull
+        with a clear message, and the saved page is kept.
+        """
+        import git
+
+        remote_commit, storage, manager, remote = diverged
+        remote_commit("notes.md", "# Notes\n")
+        storage.store(
+            "other.md", "# Other\n", message="other", author=("A", "a@x")
+        )
+        create_from_tree = git.Commit.create_from_tree
+
+        def create_and_save(*args, **kwargs):
+            commit = create_from_tree(*args, **kwargs)
+            storage.store(
+                "saved.md", "# Saved\n", message="saved", author=("A", "a@x")
+            )
+            return commit
+
+        monkeypatch.setattr(
+            git.Commit, "create_from_tree", staticmethod(create_and_save)
+        )
+
+        success, message = manager.pull_from_remote(remote)
+        assert not success
+        assert "The wiki changed during the pull" in message
+        assert storage.repo.head.commit.message == "saved"
+        assert storage.load("saved.md") == "# Saved\n"
+        assert not storage.exists("notes.md")
+
     def _enable_pull_feature(self, admin_client, test_data):
         """Helper to enable pull feature with test data."""
         return admin_client.post(

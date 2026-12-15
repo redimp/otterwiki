@@ -242,8 +242,11 @@ class RepositoryManager:
         """
         repo = self.storage.repo
         repo.git.fetch(remote_url, branch)
-        ours = repo.head.commit
         theirs = repo.commit("FETCH_HEAD")
+        if not repo.head.is_valid():
+            # the wiki has no commits yet
+            return repo.git.merge("--ff-only", theirs.hexsha)
+        ours = repo.head.commit
 
         if repo.is_ancestor(theirs, ours):
             return "Already up to date."
@@ -253,13 +256,16 @@ class RepositoryManager:
             status, out, err = repo.git.merge_tree(
                 "--write-tree",
                 "--name-only",
+                "-z",
                 ours.hexsha,
                 theirs.hexsha,
                 with_extended_output=True,
                 with_exceptions=False,
             )
             if status == 1:
-                files = out.split("\n\n")[0].splitlines()[1:]
+                # with -z the names are not quoted, the conflicted files
+                # end with an empty field
+                files = out.split("\0\0")[0].split("\0")[1:]
                 raise Exception(
                     "The wiki and the remote both changed "
                     + ", ".join(files)
@@ -271,14 +277,22 @@ class RepositoryManager:
                 )
             target = git.Commit.create_from_tree(
                 repo,
-                repo.tree(out.splitlines()[0]),
+                repo.tree(out.split("\0")[0]),
                 f"Merge branch '{branch}' of the remote repository",
                 parent_commits=[ours, theirs],
                 head=False,
                 # the committer comes from the git config, as for page saves
                 author=git.Actor("Otterwiki Robot", "noreply@otterwiki"),
             )
-        return repo.git.merge("--ff-only", target.hexsha)
+        try:
+            return repo.git.merge("--ff-only", target.hexsha)
+        except git.GitCommandError:
+            if repo.head.commit != ours:
+                raise Exception(
+                    "The wiki changed during the pull. Nothing was pulled. "
+                    "Please try again."
+                )
+            raise
 
     def reset_to_remote(self, remote_url, private_key=None):
         """
