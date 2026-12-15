@@ -32,6 +32,13 @@ COPY otterwiki /src/otterwiki
 
 # install the otterwiki
 RUN pip install .
+
+# runtime copy of the venv without pip and wheel: pip vendors an outdated
+# pkg_resources that security scanners flag. pip is kept as a wheel, the
+# entrypoint bootstraps it from there when plugins have to be installed.
+RUN pip download -q --no-deps -d /opt/pip-wheel pip && \
+    cp -a /opt/venv /opt/venv-runtime && \
+    pip --python /opt/venv-runtime/bin/python uninstall -y -q pip wheel
 #
 # test stage
 #
@@ -79,7 +86,8 @@ RUN --mount=target=/var/cache/apt,type=cache,sharing=locked \
     && ln -sf /dev/stderr /var/log/nginx/error.log \
     && rm -rf /var/lib/apt/lists/*
 # copy virtual environment
-COPY --from=compile-stage /opt/venv /opt/venv
+COPY --from=compile-stage /opt/venv-runtime /opt/venv
+COPY --from=compile-stage /opt/pip-wheel /opt/pip-wheel
 # Make sure we use the virtualenv:
 ENV PATH="/opt/venv/bin:$PATH"
 # create directories

@@ -99,6 +99,13 @@ for PLUGIN in /app-data/plugins/*/ /plugins/*/; do
     test -d "$PLUGIN" || continue
     echo Installing: $PLUGIN
     cd "$PLUGIN"
+    # pip is not installed in the venv, bootstrap it from the bundled wheel
+    if ! python -m pip --version >/dev/null 2>&1; then
+        for PIP_WHEEL in /opt/pip-wheel/pip-*.whl; do
+            python "$PIP_WHEEL/pip" install -q --no-index "$PIP_WHEEL" || \
+                echo "Error: Installation of pip from $PIP_WHEEL failed." >&2
+        done
+    fi
     pip install -U . || echo "Error: Installation of plugin in $PLUGIN failed." >&2
 done
 
