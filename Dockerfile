@@ -1,7 +1,7 @@
 #
 # compile stage
 #
-FROM debian:12.14-slim AS compile-stage
+FROM debian:13.8-slim AS compile-stage
 # platform for namespacing the pip cache: emulated 32-bit arm platforms all
 # report armv7l, wheels built for armel/armhf would poison each others cache
 ARG TARGETPLATFORM
@@ -10,7 +10,7 @@ RUN --mount=target=/var/cache/apt,type=cache,sharing=locked \
     rm /etc/apt/apt.conf.d/docker-clean && \
     apt-get update -y && \
     apt-get upgrade -y && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3.11 python3.11-venv \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3.13 python3.13-venv \
     libjpeg-dev zlib1g-dev build-essential python3-dev libxml2-dev libxslt-dev
 # prepare environment
 RUN python3 -m venv /opt/venv
@@ -52,7 +52,7 @@ CMD ["tox"]
 #
 # production stage
 #
-FROM debian:12.14-slim
+FROM debian:13.8-slim
 LABEL maintainer="Ralph Thesen <mail@redimp.de>"
 LABEL org.opencontainers.image.source="https://github.com/redimp/otterwiki"
 # version of An Otter Wiki, passed via the Makefile
@@ -73,7 +73,7 @@ RUN --mount=target=/var/cache/apt,type=cache,sharing=locked \
     apt-get upgrade -y && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     nginx supervisor git openssh-client \
-    python3.11 \
+    python3.13 \
     uwsgi uwsgi-plugin-python3 curl \
     && ln -sf /dev/stdout /var/log/nginx/access.log \
     && ln -sf /dev/stderr /var/log/nginx/error.log \
