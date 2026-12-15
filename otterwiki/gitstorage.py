@@ -14,6 +14,9 @@ from otterwiki.util import split_path, ttl_lru_cache
 from otterwiki.repomgmt import get_repo_manager
 from otterwiki.plugins import plugin_manager
 
+# default of notify_repository_changed_from_external()
+LAST_COMMIT = object()
+
 
 class StorageError(Exception):
     pass
@@ -143,15 +146,38 @@ class GitStorage(object):
         if revision is None or not _REVISION_RE.match(str(revision)):
             raise StorageNotFound("Invalid revision: {!r}".format(revision))
 
-    def notify_repository_changed_from_external(self):
+    def head_hexsha(self):
+        """
+        Return the commit id of HEAD, or None if the repository has no
+        commits yet.
+        """
+        if not self.repo.head.is_valid():
+            return None
+        return self.repo.head.commit.hexsha
+
+    def notify_repository_changed_from_external(self, since=LAST_COMMIT):
         """
         Notify plugins about repository changes from external sources
         (git web server, automatic pulls, etc.).
-        This method detects what files changed in the last commit.
+
+        since is the HEAD commit id before the change, as head_hexsha()
+        returns it. All files that changed between it and HEAD are sent.
+        None means that the repository had no commits, so all files are
+        sent. Without since, only the files of the last commit are sent.
         """
         try:
-            last_commit = self.repo.head.commit
-            changed_files = list(last_commit.stats.files.keys())
+            if since is LAST_COMMIT:
+                last_commit = self.repo.head.commit
+                changed_files = list(last_commit.stats.files.keys())
+            elif since is None:
+                changed_files = self.repo.git.ls_tree(
+                    "-r", "--name-only", "-z", "HEAD"
+                ).split("\0")
+            else:
+                changed_files = self.repo.git.diff(
+                    "--name-only", "-z", "--no-renames", since, "HEAD"
+                ).split("\0")
+            changed_files = [f for f in changed_files if f]
             if changed_files:
                 plugin_manager.hook.repository_changed(
                     changed_files=changed_files

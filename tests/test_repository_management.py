@@ -468,6 +468,66 @@ class TestGitRemotePull:
         assert storage.load("saved.md") == "# Saved\n"
         assert not storage.exists("notes.md")
 
+    @pytest.fixture
+    def changed_files(self):
+        """Record the files that the repository_changed hook gets."""
+        import sys
+        from otterwiki.plugins import hookimpl
+
+        calls = []
+
+        class Recorder:
+            @hookimpl
+            def repository_changed(self, changed_files):
+                calls.append(sorted(changed_files))
+
+        recorder = Recorder()
+        plugin_manager = sys.modules["otterwiki.gitstorage"].plugin_manager
+        plugin_manager.register(recorder)
+        yield calls
+        plugin_manager.unregister(recorder)
+
+    def test_pull_notifies_all_pulled_files(self, diverged, changed_files):
+        """Plugins get the files of all pulled commits, not only the last."""
+        remote_commit, storage, manager, remote = diverged
+        remote_commit("notes.md", "# Notes\n")
+        remote_commit("todo.md", "# Todo\n")
+
+        changed_files.clear()
+        success, message = manager.pull_from_remote(remote)
+        assert success, message
+        assert changed_files == [["notes.md", "todo.md"]]
+
+    def test_pull_merge_notifies_the_remote_files(
+        self, diverged, changed_files
+    ):
+        """After a merge, plugins get the files that came from the remote."""
+        remote_commit, storage, manager, remote = diverged
+        remote_commit("notes.md", "# Notes\n")
+        remote_commit("todo.md", "# Todo\n")
+        storage.store(
+            "other.md", "# Other\n", message="other", author=("A", "a@x")
+        )
+
+        changed_files.clear()
+        success, message = manager.pull_from_remote(remote)
+        assert success, message
+        assert changed_files == [["notes.md", "todo.md"]]
+
+    def test_reset_notifies_all_changed_files(self, diverged, changed_files):
+        """After a reset, plugins get the new and the dropped files."""
+        remote_commit, storage, manager, remote = diverged
+        remote_commit("notes.md", "# Notes\n")
+        remote_commit("todo.md", "# Todo\n")
+        storage.store(
+            "other.md", "# Other\n", message="other", author=("A", "a@x")
+        )
+
+        changed_files.clear()
+        success, message = manager.reset_to_remote(remote)
+        assert success, message
+        assert changed_files == [["notes.md", "other.md", "todo.md"]]
+
     def _enable_pull_feature(self, admin_client, test_data):
         """Helper to enable pull feature with test data."""
         return admin_client.post(

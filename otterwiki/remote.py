@@ -104,13 +104,15 @@ class GitHttpServer:
         self.check_if_enabled()
         self.check_permission("UPLOAD")
         self.check_content_type("receive")
+        from otterwiki.server import storage
+
+        before = storage.head_hexsha()
         result = self.git_pack("receive", stream)
 
         try:
             from otterwiki.repomgmt import get_repo_manager
-            from otterwiki.server import storage
 
-            storage.notify_repository_changed_from_external()
+            storage.notify_repository_changed_from_external(since=before)
 
             repo_manager = get_repo_manager()
             if repo_manager:

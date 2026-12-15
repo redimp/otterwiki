@@ -206,13 +206,16 @@ class RepositoryManager:
                 app.logger.info(
                     f"[RepositoryManager] Pulling from remote: {remote_url}"
                 )
+                before = self.storage.head_hexsha()
                 result = self._fetch_and_merge(remote_url, current_branch)
                 if result:
                     app.logger.info(
                         f"[RepositoryManager] Pull result: {result}"
                     )
 
-                self.storage.notify_repository_changed_from_external()
+                self.storage.notify_repository_changed_from_external(
+                    since=before
+                )
 
                 return True, result or "Pull completed successfully"
 
@@ -334,11 +337,14 @@ class RepositoryManager:
                     f"[RepositoryManager] Hard-resetting '{current_branch}' to FETCH_HEAD "
                     f"from {remote_url} (local changes will be discarded)"
                 )
+                before = self.storage.head_hexsha()
                 reset_result = self.storage.repo.git.reset(
                     '--hard', 'FETCH_HEAD'
                 )
 
-                self.storage.notify_repository_changed_from_external()
+                self.storage.notify_repository_changed_from_external(
+                    since=before
+                )
 
                 return (
                     True,
