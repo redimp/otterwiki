@@ -86,7 +86,7 @@ skip-string-normalization = true
 [tool.tox]
 legacy_tox_ini = """
 [tox]
-envlist = py3{11,12,13}
+envlist = py3{11,12,13,14}
 isolated_build = True
 [testenv]
 deps = pytest
