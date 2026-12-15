@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 <!-- insertion marker -->
 
+## [v2.28.1](https://github.com/redimp/otterwiki/releases/tag/v2.28.1) - 2026-12-15
+
+<small>[Compare with v2.28.0](https://github.com/redimp/otterwiki/compare/v2.28.0...v2.28.1)</small>
+
+### Security Fixes
+
+- Limit attachment resize to the original image size
+  ([2fb0766](https://github.com/redimp/otterwiki/commit/2fb0766)).
+  Thanks to @draarivpatel-ui and @0mar089 for reaching out and reporting this issue.
+- Always force-download .xhtml attachments, also on systems without
+  /etc/mime.types,
+  [#628](https://github.com/redimp/otterwiki/pull/628) by @Bouni
+  ([db6177a](https://github.com/redimp/otterwiki/commit/db6177a)).
+
+### Features
+
+- Allow a list of addresses in REAL_IP_FROM, see #620
+  ([91585fd](https://github.com/redimp/otterwiki/commit/91585fd)).
+
+### Bug Fixes
+
+- Don't overwrite changes saved while the editor was open, see #621,
+  [#622](https://github.com/redimp/otterwiki/pull/622) by @jayhemnani9910
+  ([05e943d](https://github.com/redimp/otterwiki/commit/05e943d),
+  [3b8145d](https://github.com/redimp/otterwiki/commit/3b8145d)).
+- Merge on pull when the wiki and the remote have both changed,
+  [#623](https://github.com/redimp/otterwiki/pull/623) by @jayhemnani9910
+  ([444db99](https://github.com/redimp/otterwiki/commit/444db99),
+  [702f7a4](https://github.com/redimp/otterwiki/commit/702f7a4),
+  [3704718](https://github.com/redimp/otterwiki/commit/3704718)).
+- Pull into an empty wiki, show readable conflict names and a clear message
+  when the wiki changes during a pull, see #623. The pull merge needs git 2.38
+  or newer ([218da6e](https://github.com/redimp/otterwiki/commit/218da6e)).
+- Notify plugins about all files changed by a pull, reset or push, see #623
+  ([dae5584](https://github.com/redimp/otterwiki/commit/dae5584)).
+
+### Misc
+
+- Upgrade the docker image to Debian 13 (trixie),
+  [#626](https://github.com/redimp/otterwiki/pull/626) by @Bouni
+  ([df4315b](https://github.com/redimp/otterwiki/commit/df4315b)).
+- Update the slim docker image to Alpine 3.25,
+  [#627](https://github.com/redimp/otterwiki/pull/627) by @Bouni
+  ([0dd35b5](https://github.com/redimp/otterwiki/commit/0dd35b5)).
+
 ## [v2.28.0](https://github.com/redimp/otterwiki/releases/tag/v2.28.0) - 2026-11-29
 
 <small>[Compare with v2.27.0](https://github.com/redimp/otterwiki/compare/v2.27.0...v2.28.0)</small>
