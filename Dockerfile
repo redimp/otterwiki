@@ -74,7 +74,7 @@ RUN --mount=target=/var/cache/apt,type=cache,sharing=locked \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     nginx supervisor git openssh-client \
     python3.11 \
-    uwsgi uwsgi-plugin-python3 curl \
+    uwsgi uwsgi-plugin-python3 \
     && ln -sf /dev/stdout /var/log/nginx/access.log \
     && ln -sf /dev/stderr /var/log/nginx/error.log \
     && rm -rf /var/lib/apt/lists/*
@@ -98,7 +98,7 @@ COPY --chmod=0755 ./docker/entrypoint.sh /entrypoint.sh
 EXPOSE 80 8080
 # configure a healthcheck
 HEALTHCHECK --interval=5m --timeout=3s --retries=3  --start-period=30s --start-interval=5s \
-    CMD curl -A "docker-healthcheck" -f http://localhost:8080/-/healthz || exit 1
+    CMD ["/opt/venv/bin/python", "-c", "import urllib.request as u; u.urlopen(u.Request('http://localhost:8080/-/healthz', headers={'User-Agent': 'docker-healthcheck'}), timeout=3)"]
 # configure the entrypoint
 ENTRYPOINT ["/entrypoint.sh"]
 # and the default command: supervisor which takes care of nginx and uWSGI
