@@ -1010,7 +1010,7 @@ class TestHousekeepingGeneral:
         )
         assert rv.status_code == 200
         html = rv.data.decode()
-        assert "Unknown task" in html or "Unknown task" in html
+        assert "Unknown task" in html
 
     def test_housekeeping_requires_login(self, app_with_user, test_client):
         """Test that housekeeping requires login."""
