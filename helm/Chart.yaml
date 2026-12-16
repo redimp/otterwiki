@@ -1,7 +1,7 @@
 apiVersion: v2
 
 name: otterwiki
-description: An Otter Wiki is a minimalstic wiki powered by python, markdown and git.
+description: An Otter Wiki is a minimalistic wiki powered by python, markdown and git.
 home: https://otterwiki.com
 type: application
 version: 0.2.1

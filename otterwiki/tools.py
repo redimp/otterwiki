@@ -399,6 +399,6 @@ def handle_housekeeping(form):
         return handle_housekeeping_brokenwikilinks(form)
     if form.get("task", None) == "gitgc":
         return handle_housekeeping_gitgc(form)
-    # unkown task: display the form
-    toast("Unkown task", "error")
+    # unknown task: display the form
+    toast("Unknown task", "error")
     return redirect(url_for("housekeeping"))

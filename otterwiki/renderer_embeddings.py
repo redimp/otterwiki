@@ -1,4 +1,4 @@
-#!/usr/bin/env pyton
+#!/usr/bin/env python
 # vim: set et ts=8 sts=4 sw=4 ai:
 
 import csv
