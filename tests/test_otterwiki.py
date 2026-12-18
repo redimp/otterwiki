@@ -642,14 +642,32 @@ def test_create_page_in(test_client):
     assert "Test test 12345678" in html
 
     html = test_client.get("/-/create").data.decode()
-    assert (
-        f"otterwiki.toggle_pagename_prefix('pagename','{pagename}')"
-        in html.lower()
+    assert f'data-prefix="{pagename}"' in html.lower()
+    assert f'data-prefix="{subdir}"' in html.lower()
+
+
+@pytest.mark.parametrize("url", ["/-/create", "/Home/rename"])
+def test_pagename_prefix_buttons_escaped(test_client, url):
+    pagename = "X');alert(1);('"
+    rv = test_client.post(
+        f"/{pagename}/save",
+        data={"content": "xss", "commit": "xss"},
+        follow_redirects=True,
     )
-    assert (
-        f"otterwiki.toggle_pagename_prefix('pagename','{subdir}')"
-        in html.lower()
+    assert rv.status_code == 200
+    # viewing the page adds it to the pagecrumbs
+    assert test_client.get(f"/{pagename}").status_code == 200
+    soup = bs4.BeautifulSoup(test_client.get(url).data.decode(), "html.parser")
+    buttons = soup.find_all(
+        "button",
+        onclick=lambda v: v and "toggle_pagename_prefix" in v,
     )
+    assert len(buttons) > 0
+    # the prefix must never end up in the JavaScript of the handler
+    for button in buttons:
+        assert "alert" not in button["onclick"]
+        assert button["onclick"].endswith(",this.dataset.prefix)")
+    assert pagename in [b.get("data-prefix") for b in buttons]
 
 
 def test_create_page(test_client, req_ctx):

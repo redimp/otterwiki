@@ -19,7 +19,7 @@
     </div>
     <div style="position: relative; -ms-flex: 1 1 0%; flex: 1 1 0%; min-width: 0;">
     {% for prefix in pagename_prefixes %}
-    <button type="button" class="btn btn-xsm mb-5 mr-5" onclick="return otterwiki.toggle_pagename_prefix('pagename','{{prefix}}')">{{prefix}}/</button>
+    <button type="button" class="btn btn-xsm mb-5 mr-5" data-prefix="{{prefix}}" onclick="return otterwiki.toggle_pagename_prefix('pagename',this.dataset.prefix)">{{prefix}}/</button>
     {% endfor %}
     </div>
   </div>
