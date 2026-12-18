@@ -2045,6 +2045,24 @@ class Attachment:
         return self._harden_response(response)
 
 
+def _highlight_matches(pattern, text, css_class):
+    """Escape text and wrap every match of pattern in a span.
+
+    The matching runs on the unescaped text, so that a search for "&" or "'"
+    does not match inside entities like &amp; and &#39;.
+    """
+    parts = []
+    pos = 0
+    for m in pattern.finditer(text, timeout=_REGEX_TIMEOUT):
+        parts.append(str(html_escape(text[pos : m.start()])))
+        parts.append(
+            f'<span class="{css_class}">{html_escape(m.group())}</span>'
+        )
+        pos = m.end()
+    parts.append(str(html_escape(text[pos:])))
+    return "".join(parts)
+
+
 class Search:
     def __init__(
         self, query, is_casesensitive=False, is_regexp=False, in_history=False
@@ -2179,10 +2197,10 @@ class Search:
                 summary = [matches.pop(0)]
                 # overwrite key[4]
                 try:
-                    key[4] = self.rei.sub(
-                        r'<span class="page-match">\1</span>',
-                        cast(str, key[4]),
-                        timeout=_REGEX_TIMEOUT,
+                    key[4] = _highlight_matches(
+                        self.rei,
+                        get_pagename(fn, full=True),
+                        "page-match",
                     )
                 except TimeoutError:
                     app.logger.warning("Search regex timed out on rei.sub")
@@ -2205,23 +2223,18 @@ class Search:
             summary.append(match_summary)
             # colorize summary
             for i, l in enumerate(summary):
-                # are you kidding me? html_escape(l) is evaluated later so that the span below
-                # would be escaped too.
-                l = str(html_escape(l))
                 # filenames are not casesensitive ...
                 if i == 0 and fnmatch == 1:
                     summary[i] = None
                 else:
                     try:
-                        summary[i] = self.re.sub(
-                            r'<span class="text-match">\1</span>',
-                            l,
-                            timeout=_REGEX_TIMEOUT,
+                        summary[i] = _highlight_matches(
+                            self.re, l, "text-match"
                         )
                     except TimeoutError:
                         app.logger.warning("Search regex timed out on re.sub")
                         _regex_timed_out = True
-                        summary[i] = l
+                        summary[i] = str(html_escape(l))
             # store summary with key
             result[tuple(key)] = summary
         app.logger.debug(
