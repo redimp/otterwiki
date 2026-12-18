@@ -1591,3 +1591,25 @@ def test_page_blame_broken_utf8(test_client, create_app):
     _create_broken_utf8_page(create_app.storage)
     rv = test_client.get("/brokenutf8/blame")
     assert rv.status_code == 500
+
+
+def test_search_highlights_text_with_html_special_characters(test_client):
+    save_shortcut(
+        test_client,
+        "Special",
+        "Tom & Jerry say x < y and \"quote\" it's",
+        "special characters",
+    )
+    # searching for the character must not match inside the entity
+    html = test_client.post("/-/search", data={"query": "&"}).data.decode()
+    assert 'Tom <span class="text-match">&amp;</span> Jerry' in html
+    assert "&amp;amp;" not in html
+    assert '<span class="text-match">&</span>' not in html
+    # characters that are escaped were not highlighted at all
+    html = test_client.post("/-/search", data={"query": "<"}).data.decode()
+    assert 'x <span class="text-match">&lt;</span> y' in html
+    html = test_client.post("/-/search", data={"query": "it's"}).data.decode()
+    assert '<span class="text-match">it&#39;s</span>' in html
+    # a search for the name of an entity doesn't match the entity
+    html = test_client.post("/-/search", data={"query": "amp"}).data.decode()
+    assert 'class="text-match"' not in html
