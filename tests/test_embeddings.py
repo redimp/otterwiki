@@ -2524,6 +2524,25 @@ def test_pageindex_embedding_style_list_is_escaped(create_app):
     assert "onerror=alert(3)" in pi_div.get_text()
 
 
+def test_pageindex_embedding_symlink_outside_repository(create_app, tmpdir):
+    """A directory symlink, e.g. pushed via git, must not reveal the names
+    of files outside the repository."""
+    outside = tmpdir.mkdir("outside")
+    outside.mkdir("sub").join("outside-secret-name.md").write("# Secret\n")
+    create_app.storage.store(
+        "linked.md",
+        content="# Linked\n{{PageIndex}}\n",
+        author=("Test Author", "test@example.com"),
+        message="add linked index",
+    )
+    os.symlink(str(outside), os.path.join(create_app.storage.path, "linked"))
+    response = create_app.test_client().get("/Linked/view")
+    assert response.status_code == 200
+    html = response.data.decode()
+    assert "outside-secret-name" not in html
+    assert "<tt>PageIndex</tt> Error" not in html
+
+
 @pytest.mark.parametrize(
     "separator", ["\x0b", "\x0c", "\x1c", "\x85", "\u2028", "\u2029"]
 )

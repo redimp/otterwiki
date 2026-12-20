@@ -665,6 +665,24 @@ def test_symlinked_directory_outside_repository(storage, outside_file):
     )
 
 
+def test_list_symlinked_directory_outside_repository(storage, outside_file):
+    author = ("Example Author", "mail@example.com")
+    storage.store("inside/page.md", content="page\n", author=author)
+    os.symlink(
+        os.path.dirname(outside_file), os.path.join(storage.path, "subdir")
+    )
+    os.symlink("inside", os.path.join(storage.path, "shortcut"))
+    # do not walk outside the repository or into .git
+    assert storage.list("subdir") == ([], [])
+    assert storage.list("..") == ([], [])
+    assert storage.list(".git") == ([], [])
+    # a directory symlink inside the repository is still listed
+    assert storage.list("shortcut") == (["page.md"], [])
+    # unless external symlinks are allowed
+    storage.allow_external_symlinks = True
+    assert storage.list("subdir") == (["secret.txt"], [])
+
+
 @pytest.mark.parametrize("preserve_symlink_target", [False, True])
 def test_rename_into_symlinked_directory_outside_repository(
     storage, outside_file, preserve_symlink_target

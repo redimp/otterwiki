@@ -719,6 +719,12 @@ class GitStorage(object):
             # That would break os.path.join():
             # If a component is an absolute path, all previous components are
             # thrown away and joining continues from the absolute path component.
+            try:
+                # do not walk a directory symlink that resolves outside
+                # the repository or into .git
+                self._abspath(p)
+            except StorageUnsafePath:
+                return [], []
             fullpath = os.path.normpath(os.path.join(self.path, p))
         else:
             fullpath = self.path
