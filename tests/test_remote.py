@@ -288,6 +288,118 @@ def test_git_push_symlink_outside_repository(
     assert secret.read() == "secret\n"
 
 
+@pytest.fixture
+def git_http_server(create_app_with_git, monkeypatch):
+    """
+    Serve the app on a local port, so that a real git client can push to
+    the git http server.
+    """
+    import threading
+    from werkzeug.serving import make_server
+    from otterwiki.server import storage, githttpserver
+    from otterwiki.remote import GitHttpServer
+
+    for key in ["READ_ACCESS", "WRITE_ACCESS", "ATTACHMENT_ACCESS"]:
+        monkeypatch.setitem(create_app_with_git.config, key, "ANONYMOUS")
+    # the git http server is created once, make it serve this repository
+    monkeypatch.setattr(githttpserver, "path", storage.path)
+    # configures receive.denyCurrentBranch=updateInstead
+    GitHttpServer(storage.path)
+    storage.store(
+        "home.md",
+        content="# Home",
+        author=("John", "john@example.com"),
+        message="initial commit",
+    )
+    server = make_server("127.0.0.1", 0, create_app_with_git, threaded=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_port}/.git"
+    server.shutdown()
+    thread.join()
+
+
+def _git(*args, cwd=None):
+    import os
+    import subprocess
+
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", NO_PROXY="*")
+    return subprocess.run(
+        ["git", "-c", "user.name=x", "-c", "user.email=x@x", *args],
+        cwd=cwd,
+        capture_output=True,
+        env=env,
+    )
+
+
+@pytest.mark.parametrize("allow_force_push", [False, True])
+def test_git_http_push_force_and_delete(
+    create_app_with_git, git_http_server, tmpdir, monkeypatch, allow_force_push
+):
+    from otterwiki.server import storage
+
+    monkeypatch.setitem(
+        create_app_with_git.config,
+        "GIT_WEB_SERVER_ALLOW_FORCE_PUSH",
+        allow_force_push,
+    )
+    history = [c.hexsha for c in storage.repo.iter_commits()]
+    branch = storage.repo.active_branch.name
+    clone = str(tmpdir.join("clone"))
+    assert _git("clone", git_http_server, clone).returncode == 0
+
+    # a regular push is always fine
+    with open(tmpdir.join("clone", "home.md"), "w") as f:
+        f.write("# Home, updated")
+    assert _git("commit", "-am", "update", cwd=clone).returncode == 0
+    assert _git("push", "origin", "HEAD", cwd=clone).returncode == 0
+    history = [storage.repo.head.commit.hexsha] + history
+
+    # replace the history with an unrelated commit
+    assert _git("checkout", "--orphan", "rewrite", cwd=clone).returncode == 0
+    with open(tmpdir.join("clone", "home.md"), "w") as f:
+        f.write("# Rewritten")
+    assert _git("commit", "-am", "history gone", cwd=clone).returncode == 0
+    rv = _git("push", "--force", "origin", f"rewrite:{branch}", cwd=clone)
+    assert _git("push", "origin", "rewrite:other", cwd=clone).returncode == 0
+    rv_delete = _git("push", "origin", "--delete", "other", cwd=clone)
+    heads = [h.name for h in storage.repo.heads]
+    commits = [c.hexsha for c in storage.repo.iter_commits()]
+    if allow_force_push:
+        assert rv.returncode == 0
+        assert [c.message for c in storage.repo.iter_commits()] == [
+            "history gone\n"
+        ]
+        assert rv_delete.returncode == 0
+        assert "other" not in heads
+    else:
+        assert rv.returncode != 0
+        assert commits == history
+        assert rv_delete.returncode != 0
+        assert "other" in heads
+
+
+def test_git_push_force_without_http_not_restricted(
+    create_app_with_git, git_http_server, tmpdir
+):
+    """The restriction applies to the git http server only, a push e.g.
+    via ssh or on the server itself may still rewrite the history."""
+    from otterwiki.server import storage
+
+    branch = storage.repo.active_branch.name
+    clone = str(tmpdir.join("clone"))
+    assert _git("clone", storage.path, clone).returncode == 0
+    assert _git("checkout", "--orphan", "rewrite", cwd=clone).returncode == 0
+    with open(tmpdir.join("clone", "home.md"), "w") as f:
+        f.write("# Rewritten")
+    assert _git("commit", "-am", "history gone", cwd=clone).returncode == 0
+    rv = _git("push", "--force", "origin", f"rewrite:{branch}", cwd=clone)
+    assert rv.returncode == 0
+    assert [c.message for c in storage.repo.iter_commits()] == [
+        "history gone\n"
+    ]
+
+
 def test_git_auth_email_not_confirmed(app_with_user):
     from otterwiki.auth import SimpleAuth, generate_password_hash, db
     from datetime import datetime

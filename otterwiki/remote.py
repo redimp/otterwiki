@@ -123,7 +123,27 @@ class GitHttpServer:
         return result
 
     def git_pack(self, service, stream):
-        command = [f"git-{service}-pack", "--stateless-rpc", self.path]
+        options = []
+        if service == "receive" and not app.config.get(
+            "GIT_WEB_SERVER_ALLOW_FORCE_PUSH"
+        ):
+            # a force push or a deleted branch would rewrite the history of
+            # the wiki, which a user can not do via the web interface. pass
+            # the options on the command line, so that they only apply to
+            # pushes via http and not e.g. to pushes via ssh
+            options = [
+                "-c",
+                "receive.denyNonFastForwards=true",
+                "-c",
+                "receive.denyDeletes=true",
+            ]
+        command = [
+            "git",
+            *options,
+            f"{service}-pack",
+            "--stateless-rpc",
+            self.path,
+        ]
         p = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
