@@ -2190,16 +2190,18 @@ class Search:
             front, end = [], []
             while len("".join(front) + "".join(end)) < 200:
                 try:
-                    front.insert(0, matches.pop(0))
+                    front.append(matches.pop(0))
                     end.insert(0, matches.pop(-1))
                 except IndexError:
                     break
-            match_summary = " ".join(front)
-            if len(matches) > 0:
-                match_summary += "[..]"
-            match_summary += " ".join(end)
+            parts = []
+            for part in front + (["[..]"] if matches else []) + end:
+                # collapse consecutive separators
+                if part == "[..]" and parts[-1:] == ["[..]"]:
+                    continue
+                parts.append(part)
             # TODO: check if the number of words have to be limited, too
-            match_summary = match_summary.replace("[..][..]", "[..]")
+            match_summary = " ".join(parts)
             summary.append(match_summary)
             # colorize summary
             for i, l in enumerate(summary):
