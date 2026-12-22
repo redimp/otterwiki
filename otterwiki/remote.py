@@ -73,7 +73,13 @@ class GitHttpServer:
         else:
             self.check_permission("READ")
 
-        command = [service, "--stateless-rpc", "--advertise-refs", self.path]
+        command = [
+            "git",
+            service.removeprefix("git-"),
+            "--stateless-rpc",
+            "--advertise-refs",
+            self.path,
+        ]
         p = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
