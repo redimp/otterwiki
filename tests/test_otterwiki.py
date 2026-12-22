@@ -1274,6 +1274,25 @@ def test_search_match_summary_omitted_middle_is_separated(test_client):
     assert snippet.index("[..]") < snippet.index("line 09")
 
 
+def test_search_match_summary_collapses_separators(test_client):
+    # matching lines with gaps in between: every match has its own [..]
+    lines = []
+    for i in range(1, 13):
+        lines += ["omega line {:02d} {}".format(i, "x" * 7), "plain"]
+    save_shortcut(
+        test_client,
+        "Search gaps",
+        "\n".join(lines) + "\n",
+        "initial commit",
+    )
+
+    rv = test_client.post("/-/search", data={"query": "omega"})
+    snippets = _search_result_snippets(rv)
+    assert len(snippets) == 1
+    assert " [..] " in snippets[0]
+    assert "[..] [..]" not in snippets[0]
+
+
 def test_search(test_client):
     # create additional haystacks
     save_shortcut(test_client, "HayStack 0", "Needle 0", "initial commit")
