@@ -931,6 +931,16 @@ def test_default_commit_message(test_client, create_app):
     create_app.config["COMMIT_MESSAGE"] = "OPTIONAL"
 
 
+def test_blame_line_separator(test_client):
+    pagename = "Blame Line Separator"
+    content = "first\u2028line\nsecond line\nthird line"
+    save_shortcut(test_client, pagename, content, "initial commit")
+    html = test_client.get("/{}/blame".format(pagename)).data.decode()
+    # every line of the file is shown completely, in its own row
+    for line in content.split("\n"):
+        assert line in html
+
+
 def test_blame_and_history_and_diff(test_client):
     pagename = "Blame Test"
     content = "Blame Test\naaa_aaa_aaa"

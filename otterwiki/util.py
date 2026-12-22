@@ -348,6 +348,16 @@ def patchset2filedict(patchset):
     return files
 
 
+def split_lines(text):
+    """
+    Split a text into lines the way git does: only \\n ends a line, while
+    str.splitlines() also splits on characters like \\x0b or \\u2028. A
+    newline at the end doesn't start another line.
+    """
+    lines = text.split("\n")
+    return lines[:-1] if lines[-1] == "" else lines
+
+
 def normalize_content(content):
     """
     Normalize page content like saving a page does: unix line endings, no
@@ -364,8 +374,14 @@ def diff_content(content_a, content_b, filename="page.md"):
     """
     diff = "".join(
         difflib.unified_diff(
-            normalize_content(content_a).splitlines(keepends=True),
-            normalize_content(content_b).splitlines(keepends=True),
+            [
+                f"{line}\n"
+                for line in split_lines(normalize_content(content_a))
+            ],
+            [
+                f"{line}\n"
+                for line in split_lines(normalize_content(content_b))
+            ],
             fromfile=f"a/{filename}",
             tofile=f"b/{filename}",
         )

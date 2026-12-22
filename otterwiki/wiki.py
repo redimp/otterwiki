@@ -77,6 +77,7 @@ from otterwiki.util import (
     sanitize_filename,
     sanitize_pagename,
     sizeof_fmt,
+    split_lines,
     split_path,
     get_PatchSet,
     int_or_None,
@@ -1019,7 +1020,7 @@ class Page:
             '<div class="highlight"><pre><span></span>', ""
         )
         markup_lines = markup_lines.replace("</pre></div>", "")
-        markup_lines = markup_lines.splitlines()
+        markup_lines = split_lines(markup_lines)
         # filter data
         fdata = []
         # helper
@@ -1184,7 +1185,7 @@ class Page:
         html_lines = pygments_render_lines(content, "markdown")
         # pygments drops leading and trailing empty lines, the lines would
         # not match the line numbers of the diff anymore
-        if len(html_lines) != len(content.splitlines()):
+        if len(html_lines) != len(split_lines(content)):
             return None
         return html_lines
 
