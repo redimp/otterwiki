@@ -382,10 +382,10 @@ class Page:
             self.pagepath = resolve_dotted_pagepath(
                 pagepath
             ) or sanitize_pagename(pagepath, handle_md=True)
-            self.pagename = get_pagename(pagepath)
+            self.pagename = get_pagename(self.pagepath)
         elif pagename is not None:
             self.pagename = sanitize_pagename(pagename, handle_md=True)
-            self.pagepath = get_pagepath(pagename)
+            self.pagepath = get_pagepath(self.pagename)
 
         self.page_view_url = url_for("view", path=self.pagepath)
 

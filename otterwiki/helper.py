@@ -264,7 +264,8 @@ def get_pagename(filepath, full=False, header=None):
                 arr[i] = titleSs(part)
 
     if not full:
-        return arr[-1]
+        # an empty filepath has no pagename
+        return arr[-1] if arr else ""
     return "/".join(arr)
 
 
