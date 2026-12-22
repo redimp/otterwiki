@@ -1141,6 +1141,139 @@ def test_blame_and_history_404(test_client):
     assert rv.status_code == 404
 
 
+def _search_result_snippets(response):
+    html = response.data.decode()
+    return [
+        p.strip()
+        for p in re.findall(r'<p>(.*?)</p>', html, re.S)
+        if 'class="text-match"' in p
+    ]
+
+
+def test_search_match_summary_keeps_line_order(test_client):
+    save_shortcut(
+        test_client,
+        "Search order",
+        "needle one\nneedle two\nneedle three\nomega\n",
+        "initial commit",
+    )
+    rv = test_client.post("/-/search", data={"query": "needle"})
+    assert rv.status_code == 200
+    assert _search_result_snippets(rv) == [
+        '<span class="text-match">needle</span> one '
+        '<span class="text-match">needle</span> two '
+        '<span class="text-match">needle</span> three'
+    ]
+
+
+def test_search_match_summary_edges_single_and_multiple(test_client):
+    save_shortcut(
+        test_client,
+        "Search edges",
+        "alpha first\nplain\nalpha last\n",
+        "initial commit",
+    )
+    save_shortcut(
+        test_client,
+        "Search single",
+        "plain\nonly beta here\nafter\n",
+        "initial commit",
+    )
+    save_shortcut(
+        test_client,
+        "Search repeated",
+        "gamma and gamma\n",
+        "initial commit",
+    )
+
+    rv = test_client.post("/-/search", data={"query": "alpha"})
+    assert _search_result_snippets(rv) == [
+        '<span class="text-match">alpha</span> first [..] '
+        '<span class="text-match">alpha</span> last'
+    ]
+
+    rv = test_client.post("/-/search", data={"query": "beta"})
+    assert _search_result_snippets(rv) == [
+        '[..] only <span class="text-match">beta</span> here'
+    ]
+
+    rv = test_client.post("/-/search", data={"query": "gamma"})
+    assert _search_result_snippets(rv) == [
+        '<span class="text-match">gamma</span> and '
+        '<span class="text-match">gamma</span>'
+    ]
+
+
+def test_search_match_summary_case_whole_word_and_escaping(test_client):
+    save_shortcut(
+        test_client,
+        "Search case",
+        "NeEdle exact\nneedle lower\n",
+        "initial commit",
+    )
+    save_shortcut(
+        test_client,
+        "Search whole word",
+        "zuluwork not\nzulu whole\nzulu again\n",
+        "initial commit",
+    )
+    save_shortcut(
+        test_client,
+        "Search escaped",
+        "delta <b> &\n",
+        "initial commit",
+    )
+
+    rv = test_client.post(
+        "/-/search",
+        data={"query": "NeEdle", "is_casesensitive": "y"},
+    )
+    assert _search_result_snippets(rv) == [
+        '<span class="text-match">NeEdle</span> exact'
+    ]
+
+    rv = test_client.post(
+        "/-/search",
+        data={"query": r"\bzulu\b", "is_regexp": "y"},
+    )
+    assert _search_result_snippets(rv) == [
+        '[..] <span class="text-match">zulu</span> whole '
+        '<span class="text-match">zulu</span> again'
+    ]
+
+    rv = test_client.post("/-/search", data={"query": "delta"})
+    assert _search_result_snippets(rv) == [
+        '<span class="text-match">delta</span> &lt;b&gt; &amp;'
+    ]
+
+
+def test_search_match_summary_omitted_middle_is_separated(test_client):
+    lines = ["omega line {:02d} {}".format(i, "x" * 18) for i in range(1, 13)]
+    save_shortcut(
+        test_client,
+        "Search long",
+        "\n".join(lines) + "\n",
+        "initial commit",
+    )
+
+    rv = test_client.post("/-/search", data={"query": "omega"})
+    snippets = _search_result_snippets(rv)
+    assert len(snippets) == 1
+    snippet = snippets[0]
+    assert snippet.startswith('<span class="text-match">omega</span> line 01')
+    assert ' [..] ' in snippet
+    assert '[..] [..]' not in snippet
+    assert snippet.index("line 01") < snippet.index("line 02")
+    assert snippet.index("line 02") < snippet.index("line 03")
+    assert snippet.index("line 03") < snippet.index("line 04")
+    assert snippet.index("line 09") < snippet.index("line 10")
+    assert snippet.index("line 10") < snippet.index("line 11")
+    assert snippet.index("line 11") < snippet.index("line 12")
+    assert "line 04line" not in snippet
+    assert snippet.index("line 04") < snippet.index("[..]")
+    assert snippet.index("[..]") < snippet.index("line 09")
+
+
 def test_search(test_client):
     # create additional haystacks
     save_shortcut(test_client, "HayStack 0", "Needle 0", "initial commit")
