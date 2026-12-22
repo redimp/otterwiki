@@ -288,6 +288,28 @@ def test_draft_diff(app_with_user, test_client):
     assert diff_buttons(html) == ["Discard draft", "Continue editing draft"]
 
 
+def test_draft_diff_line_separator(app_with_user, test_client):
+    assert app_with_user
+    login(test_client)
+
+    pagepath = "test_draft_diff_line_separator"
+    save_page(test_client, pagepath, "first\u2028line\nsecond line\n")
+    post_draft(
+        test_client,
+        pagepath,
+        "first\u2028line\nsecond line\nthird line\n",
+        page_revision(pagepath),
+    )
+
+    rv = test_client.get("/{}/edit".format(pagepath))
+    assert rv.status_code == 200
+    html = rv.data.decode()
+    assert '<td class="value added">third line</td>' in html
+    # the unchanged lines are highlighted and shown on both sides
+    assert html.count('<div class="diff-clamp">first\u2028line</div>') == 2
+    assert html.count('<div class="diff-clamp">second line</div>') == 2
+
+
 def test_draft_outdated(app_with_user, test_client):
     assert app_with_user
     login(test_client)

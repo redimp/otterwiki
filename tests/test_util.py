@@ -3,11 +3,13 @@
 
 import os
 import pytest
+from otterwiki.renderer import pygments_render_lines
 from otterwiki.util import (
     sha256sum,
     sizeof_fmt,
     plural,
     slugify,
+    split_lines,
     split_path,
     join_path,
     is_valid_email,
@@ -343,6 +345,19 @@ def test_diff_content():
     # identical content, line endings and the trailing newline are ignored
     assert diff_content("a\nb\n", "a\nb\n") == []
     assert diff_content("a\r\nb\r\n", "a\nb") == []
+
+
+@pytest.mark.parametrize("char", ["\x0b", "\x0c", "\x1c", "\x85", "\u2028"])
+def test_diff_content_line_separators(char):
+    # only \n ends a line, not everything str.splitlines() splits on
+    lines = diff_content(f"a{char}b\nc\n", f"a{char}b\nC\n")
+    assert [(l["type"], l["value"]) for l in lines[1:]] == [
+        (" ", f"a{char}b\n"),
+        ("-", "c\n"),
+        ("+", "C\n"),
+    ]
+    assert split_lines(f"a{char}b\n\nc\n") == [f"a{char}b", "", "c"]
+    assert len(pygments_render_lines(f"a{char}b\nc\n", "markdown")) == 2
 
 
 def test_diff_side_by_side():

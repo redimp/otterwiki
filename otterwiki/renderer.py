@@ -36,7 +36,7 @@ from otterwiki.renderer_plugins import (
     plugin_strict_tables,
     plugin_table_gfm_pipes,
 )
-from otterwiki.util import empty, slugify, cursormagicword
+from otterwiki.util import empty, slugify, split_lines, cursormagicword
 
 #
 # patch mistune helpers to support parenthesis-delimited link titles per CommonMark spec.
@@ -101,9 +101,9 @@ def pygments_render_lines(code, lang):
     try:
         lexer = get_lexer_by_name(lang.strip(), stripall=False)
     except ClassNotFound:
-        return [str(escape(line)) for line in code.splitlines()]
+        return [str(escape(line)) for line in split_lines(code)]
     html = highlight(code, lexer, HtmlFormatter(nowrap=True))
-    return html.splitlines()
+    return split_lines(html)
 
 
 def hidemagicword(text):
