@@ -1737,6 +1737,17 @@ class Attachment:
                 f"'{os.path.join(pagepath, filename)}': path traversal "
                 "outside the repository is not allowed."
             )
+        # a pagepath like "", "." or ".md" maps to the repository root,
+        # which holds no attachments
+        resolved_directory = os.path.realpath(self.absdirectory)
+        if resolved_directory == storage_root or (
+            resolved_abspath != resolved_directory
+            and os.path.dirname(resolved_abspath) == storage_root
+        ):
+            raise StorageNotFound(
+                f"Invalid attachment path '{filename}': attachments at "
+                "the repository root are not allowed."
+            )
         self.mimetype = guess_mimetype(self.filepath)
         try:
             self.metadata = storage.metadata(

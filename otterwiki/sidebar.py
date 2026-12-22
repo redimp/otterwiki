@@ -396,8 +396,11 @@ class SidebarPageIndex:
                 if not url_path.endswith(".md"):
                     url_path = None
                 entry = entry[:-3]
-            self.filenames_and_header.append((entry, header))
             parts = split_path(entry)
+            # a root-level ".md" has no pagename, skip it
+            if not parts:
+                continue
+            self.filenames_and_header.append((entry, header))
             self.add_node(
                 self.tree,
                 [],

@@ -51,6 +51,15 @@ from otterwiki.server import csrf
 from flask_wtf.csrf import CSRFError
 
 
+def get_page(path, revision=None):
+    # a path like "!" or "-" is sanitized to the empty pagepath, which
+    # maps to the repository root and must never be accessed as a page
+    p = Page(path, revision=revision)
+    if not p.pagepath:
+        abort(400)
+    return p
+
+
 #
 # technical views/routes/redirects
 #
@@ -500,7 +509,7 @@ def pageview(path="Home", revision=None):
         if symlink_redirect is not None:
             return symlink_redirect
 
-    p = Page(path, revision=revision)
+    p = get_page(path, revision=revision)
     return p.view()
 
 
@@ -519,7 +528,7 @@ def view(path="Home"):
             if symlink_redirect is not None:
                 return symlink_redirect
 
-        p = Page(path, revision=request.values.get("revision"))
+        p = get_page(path, revision=request.values.get("revision"))
         return p.editor(
             author=otterwiki.auth.get_author(),
             handle_draft=request.form.get("draft", None),
@@ -531,7 +540,7 @@ def view(path="Home"):
 @app.route("/<path:path>/history", methods=["POST", "GET"])
 def history(path):
     # return "path={}".format(path)
-    p = Page(path)
+    p = get_page(path)
     return p.history(
         rev_a=request.form.get("rev_a"),
         rev_b=request.form.get("rev_b"),
@@ -543,7 +552,7 @@ def history(path):
 )
 def diff(path, rev_a, rev_b):
     # return "path={}".format(path)
-    p = Page(path)
+    p = get_page(path)
     return p.diff(
         rev_a=rev_a,
         rev_b=rev_b,
@@ -553,7 +562,7 @@ def diff(path, rev_a, rev_b):
 @app.route("/<path:path>/rename/", methods=["POST", "GET"])
 @app.route("/<path:path>/rename", methods=["POST", "GET"])
 def rename(path):
-    p = Page(path)
+    p = get_page(path)
     if request.method == "POST":
         return p.handle_rename(
             new_pagename=request.form.get("new_pagename"),
@@ -567,7 +576,7 @@ def rename(path):
 @app.route("/<path:path>/delete/", methods=["POST", "GET"])
 @app.route("/<path:path>/delete", methods=["POST", "GET"])
 def delete(path):
-    p = Page(path)
+    p = get_page(path)
     if request.method == "POST":
         return p.delete(
             message=request.form.get("message"),
@@ -586,7 +595,7 @@ def blame(path, revision=None):
         if target_pagepath is not None:
             return redirect(url_for("blame", path=target_pagepath))
 
-    p = Page(path, revision=revision)
+    p = get_page(path, revision=revision)
     return p.blame()
 
 
@@ -598,7 +607,7 @@ def edit(path, revision=None):
         if target_pagepath is not None:
             return redirect(url_for("view", path=target_pagepath) + "?edit")
 
-    p = Page(path, revision=revision)
+    p = get_page(path, revision=revision)
     return p.editor(
         author=otterwiki.auth.get_author(),
         handle_draft=request.form.get("draft", None),
@@ -616,7 +625,7 @@ def save(path):
     content = content.replace("\r\n", "\n").strip() + "\n"
     commit = commit.strip()
     # create page object
-    p = Page(path)
+    p = get_page(path)
     # and save
     return p.save(
         content=content,
@@ -631,7 +640,7 @@ def save(path):
 
 @app.route("/<path:path>/preview", methods=["POST", "GET"])
 def preview(path):
-    p = Page(path)
+    p = get_page(path)
     return p.preview(
         content=request.form.get("content"),
         cursor_line=request.form.get("cursor_line"),
@@ -640,7 +649,7 @@ def preview(path):
 
 @app.route("/<path:path>/draft", methods=["POST", "GET"])
 def draft(path):
-    p = Page(path)
+    p = get_page(path)
     return p.save_draft(
         content=request.form.get("content", ""),
         cursor_line=request.form.get("cursor_line", 0),
@@ -652,7 +661,7 @@ def draft(path):
 
 @app.route("/<path:path>/draft/discard", methods=["POST"])
 def discard_draft(path):
-    p = Page(path)
+    p = get_page(path)
     # only the draft of the current user is discarded
     p.discard_draft(author=otterwiki.auth.get_author())
     return {
@@ -664,7 +673,7 @@ def discard_draft(path):
 @app.route("/<path:pagepath>/source", methods=["GET"])
 def source(pagepath, revision=None):
     raw = 'raw' in request.args
-    p = Page(pagepath, revision=revision)
+    p = get_page(pagepath, revision=revision)
     return p.source(raw=raw)
 
 
@@ -695,7 +704,7 @@ def revert(revision):
 @app.route("/<path:pagepath>/a/<string:filename>")
 @app.route("/<path:pagepath>/a/<string:filename>/<string:revision>")
 def get_attachment(pagepath, filename, revision=None):
-    p = Page(pagepath)
+    p = get_page(pagepath)
     if revision is None:
         revision = request.args.get("revision", None)
     return p.get_attachment(filename, revision)
@@ -704,7 +713,7 @@ def get_attachment(pagepath, filename, revision=None):
 @app.route("/<path:pagepath>/t/<string:filename>")
 @app.route("/<path:pagepath>/t/<string:filename>/<int:size>")
 def get_attachment_thumbnail(pagepath, filename, size=80):
-    p = Page(pagepath)
+    p = get_page(pagepath)
     return p.get_attachment_thumbnail(
         filename=filename, size=size, revision=None
     )
@@ -714,7 +723,7 @@ def get_attachment_thumbnail(pagepath, filename, size=80):
     "/<path:pagepath>/attachment/<string:filename>", methods=["POST", "GET"]
 )
 def edit_attachment(pagepath, filename):
-    p = Page(pagepath)
+    p = get_page(pagepath)
     return p.edit_attachment(
         filename=filename,
         new_filename=request.form.get("new_filename"),
@@ -726,7 +735,7 @@ def edit_attachment(pagepath, filename):
 
 @app.route("/<path:pagepath>/attachments", methods=["POST", "GET"])
 def attachments(pagepath):
-    p = Page(pagepath)
+    p = get_page(pagepath)
     if request.method == "POST":
         return p.upload_attachments(
             files=request.files.getlist("file"),
@@ -739,7 +748,7 @@ def attachments(pagepath):
 
 @app.route("/<path:pagepath>/inline_attachment", methods=["POST"])
 def inline_attachment(pagepath):
-    p = Page(pagepath)
+    p = get_page(pagepath)
     return p.upload_attachments(
         files=request.files.getlist("file"),
         message="Uploaded via inline attachment",

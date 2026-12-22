@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # vim: set et ts=8 sts=4 sw=4 ai:
 
+import io
 import os
 import pytest
 
@@ -141,3 +142,71 @@ def test_valid_revision_routes_still_work(test_client, create_app):
     # view an older revision
     rv = test_client.get("/Home/view/{}".format(rev_a))
     assert rv.status_code == 200
+
+
+# a pagepath that is sanitized to the empty string (e.g. "!" or "-") must not
+# map to the repository root.
+@pytest.mark.parametrize("url", ["/!/a/.env", "/-/a/.env", "/%21/a/.env"])
+def test_empty_pagepath_no_root_file_disclosure(test_client, create_app, url):
+    storage = create_app.storage
+    with open(os.path.join(storage.path, ".env"), "w") as f:
+        f.write("UNCOMMITTED_SECRET=abc\n")
+
+    rv = test_client.get(url)
+    assert rv.status_code == 400
+    assert b"UNCOMMITTED_SECRET" not in rv.data
+
+
+def test_empty_pagepath_no_root_upload(test_client, create_app):
+    storage = create_app.storage
+    rv = test_client.post(
+        "/!/attachments",
+        data={"file": [(io.BytesIO(b"evil"), ".evil")]},
+        content_type="multipart/form-data",
+    )
+    assert rv.status_code == 400
+    assert not os.path.exists(os.path.join(storage.path, ".evil"))
+
+
+def test_empty_pagepath_no_root_save(test_client, create_app):
+    storage = create_app.storage
+    save_shortcut(test_client, "Home", "# Home\n", "initial")
+    rv = test_client.post("/!/save", data={"content": "x", "commit": "c"})
+    assert rv.status_code == 400
+    assert not os.path.exists(os.path.join(storage.path, ".md"))
+    assert test_client.get("/Home").status_code == 200
+
+
+def test_empty_pagepath_no_root_delete(test_client, create_app):
+    storage = create_app.storage
+    save_shortcut(test_client, "Home", "# Home\n", "initial")
+    rv = test_client.post(
+        "/-/delete", data={"message": "", "recursive": "recursive"}
+    )
+    assert rv.status_code == 400
+    assert storage.exists("home.md")
+
+
+def test_root_md_does_not_break_sidebar(test_client, create_app):
+    storage = create_app.storage
+    save_shortcut(test_client, "Home", "# Home\n", "initial")
+    storage.store(".md", content="# root\n", message="root md")
+    assert test_client.get("/Home").status_code == 200
+    assert test_client.get("/-/index").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "src", ["/.md/secret.csv", "/./secret.csv", "/.MD/secret.csv"]
+)
+def test_datatable_no_root_file_disclosure(test_client, create_app, src):
+    storage = create_app.storage
+    with open(os.path.join(storage.path, "secret.csv"), "w") as f:
+        f.write("UNCOMMITTED_SECRET,abc\n")
+    storage.store(
+        "csvpage.md",
+        content="# CSV\n{{datatable\n|src=%s\n}}\n" % src,
+        message="csv page",
+    )
+    rv = test_client.get("/Csvpage")
+    assert rv.status_code == 200
+    assert b"UNCOMMITTED_SECRET" not in rv.data

@@ -90,8 +90,12 @@ class PageIndex:
         )
         # restart timer
         t_start = timer()
-        # filter .md files
-        md_files = [f for f in files if f.endswith(".md")]
+        # filter .md files, skip files named ".md" which have no pagename
+        md_files = [
+            f
+            for f in files
+            if f.endswith(".md") and os.path.basename(f) != ".md"
+        ]
         if app.config["PAGE_INDEX_NATURAL_SORT"]:
             md_files.sort(key=natural_path_key)
         for fn in md_files:
