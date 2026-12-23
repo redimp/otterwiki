@@ -2130,3 +2130,40 @@ def test_pygments_render_lines():
     assert "&lt;b&gt;" in lines[-1]
     # unknown languages are escaped
     assert pygments_render_lines("<i>\nx", "nonexistent") == ["&lt;i&gt;", "x"]
+
+
+def test_markdown_unterminated_tag_no_xss():
+    """
+    A tag without its closing ">" at the end of a html block must not pass,
+    the following paragraph would complete it in the browser.
+    """
+    for md in [
+        "<div>\n<img src=x onerror=alert(1) \n\nfoo\n",
+        "<div>\n<img src=x\nonerror=alert(1)\n\nfoo\n",
+        '<div>\n<img alt="a>b" src=x onerror=alert(1) \n\nfoo\n',
+        "<div>\n</img src=x onerror=alert(1) \n\nfoo\n",
+        "<div>\n<!-- x\n\n--><img src=x onerror=alert(1)>\n",
+        # inline html: mistune needs the closing ">", the tag stays text
+        "random <div>\n<img src=x onerror=alert(1) \n\nfoo\n",
+    ]:
+        html, _, _ = render.markdown(md)
+        assert not _find_injections(html), (md, html)
+    # the dangling tag is escaped, the paragraph stays
+    html, _, _ = render.markdown(
+        "<div>\n<img src=x onerror=alert(1) \n\nfoo\n"
+    )
+    assert "&lt;img src=x onerror=alert(1)" in html
+    assert "<p>foo</p>" in html
+    # complete tags and text with a lone "<" are left alone
+    html, _, _ = render.markdown("<div>\n1 < 2 <b>x</b>\n</div>\n")
+    assert "<b>x</b>" in html
+
+
+def test_clean_html_unterminated_tag():
+    assert clean_html('<div>\n<img src=x onerror=alert(1) \n').startswith(
+        "&lt;div&gt;"
+    )
+    assert clean_html('<div>\n<a\n').startswith("&lt;div&gt;")
+    assert clean_html('<div>AT&T') == '<div>AT&T'
+    assert clean_html('<div>a &amp') == '<div>a &amp'
+    assert clean_html('<span>') == '<span>'

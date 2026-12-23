@@ -5,6 +5,7 @@ import re
 import mistune
 import urllib.parse
 from html import unescape
+from html.parser import HTMLParser
 from bs4 import BeautifulSoup
 from bs4.element import Comment, PreformattedString
 from markupsafe import Markup, escape
@@ -277,6 +278,18 @@ def is_dangerous_style(value: str) -> bool:
     return False
 
 
+def has_unterminated_markup(html: str) -> bool:
+    """
+    Check if html ends in a tag, comment or declaration without its closing
+    ">". html.parser drops such a construct, so the allowlist never sees it,
+    but the browser completes it with the markup that follows the block.
+    """
+    parser = HTMLParser(convert_charrefs=False)
+    parser.feed(html)
+    # feed() keeps incomplete constructs in rawdata until close()
+    return parser.rawdata.startswith('<')
+
+
 def clean_html(
     html: str, custom_tags: list = None, custom_attributes: dict = None
 ) -> str:
@@ -343,13 +356,13 @@ def clean_html(
                 ALLOWED_ATTRIBUTES[tag_name] = attrs
 
     soup = BeautifulSoup(html, 'html.parser')
-    _escape = False
+    _escape = has_unterminated_markup(html)
 
     # html is returned verbatim, so constructs where html.parser and the
     # browser may disagree must not pass: cdata, doctype, declarations and
     # processing instructions are never needed, comments only when they
     # contain no angle brackets (e.g. <!--><script>..</script>-->)
-    for node in soup.descendants:
+    for node in [] if _escape else soup.descendants:
         if type(node) is Comment:
             if '<' in node or '>' in node:
                 _escape = True
