@@ -16,7 +16,7 @@ and [CodeMirror](https://codemirror.net/) as editor.
 
 - Minimalistic interface (with dark-mode)
 - Editor with markdown highlighting and support including tables
-- Customizable Sidebar: Menu and/or Page Index
+- Customizable Sidebar: Menu and/or Page Index, with optional click-to-toggle directory names
 - Full changelog and page history
 - User authentication
 - Page Attachments

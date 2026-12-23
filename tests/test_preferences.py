@@ -416,6 +416,31 @@ def test_sidebar_preferences(app_with_user, admin_client):
         follow_redirects=True,
     )
     assert app_with_user.config['PAGE_INDEX_NATURAL_SORT'] is False
+    # directory names toggle the page index instead of opening a page
+    assert app_with_user.config['SIDEBAR_MENUTREE_TOGGLE_ON_CLICK'] is False
+    rv = admin_client.post(
+        "/-/admin/sidebar_preferences",
+        data={
+            "sidebar_menutree_mode": "SORTED",
+            "sidebar_menutree_maxdepth": "",
+            "sidebar_menutree_focus": "SUBTREE",
+            "sidebar_menutree_toggle_on_click": "True",
+        },
+        follow_redirects=True,
+    )
+    assert rv.status_code == 200
+    assert app_with_user.config['SIDEBAR_MENUTREE_TOGGLE_ON_CLICK'] is True
+    rv = admin_client.post(
+        "/-/admin/sidebar_preferences",
+        data={
+            "sidebar_menutree_mode": "SORTED",
+            "sidebar_menutree_maxdepth": "",
+            "sidebar_menutree_focus": "SUBTREE",
+        },
+        follow_redirects=True,
+    )
+    assert rv.status_code == 200
+    assert app_with_user.config['SIDEBAR_MENUTREE_TOGGLE_ON_CLICK'] is False
 
 
 def test_user_edit(app_with_user, admin_client):

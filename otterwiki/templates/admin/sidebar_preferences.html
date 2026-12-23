@@ -108,6 +108,13 @@ Shortcuts not listed in the sidebar are available via the <span class="btn btn-s
         </select>
     </div>
 {##}
+    <div class="form-group">
+      <div class="custom-checkbox">
+        <input {%if config.SIDEBAR_MENUTREE_TOGGLE_ON_CLICK %}checked{% endif %} type="checkbox" id="menutree_toggle_on_click" name="sidebar_menutree_toggle_on_click" value="True">
+        <label for="menutree_toggle_on_click">Clicking a directory name expands or collapses it instead of opening the page</label>
+      </div>
+    </div>
+{##}
 {##}
     <div class="form-group">
         <label for="sidebar_menutree_maxdepth">Maximal depth of pages and directories listed.</label>

@@ -169,10 +169,16 @@ a.sidebar-toc-1:not(:first-of-type) { margin-top: 0.8rem; }
 }
 
 /* the link only covers the name, the rest of the row toggles the folder */
-.sidebarmenu li > details > summary > a {
+.sidebarmenu li > details > summary > a,
+.sidebarmenu li > details > summary > span {
     overflow-wrap: anywhere;
     min-width: 0;
     flex: 0 1 auto;
+}
+
+.sidebarmenu li > details > summary > span {
+    line-height: 2rem;
+    color: rgba(0,0,0,.7);
 }
 
 .parent-sidebar-menu > li {
@@ -249,7 +255,8 @@ a.sidebar-toc-1:not(:first-of-type) { margin-top: 0.8rem; }
     opacity: 1;
 }
 
-.dark-mode .sidebarmenu a {
+.dark-mode .sidebarmenu a,
+.dark-mode .sidebarmenu li > details > summary > span {
     color: var(--dm-sidebar-link-text-color-hover);
 }
 .dark-mode .sidebarmenu a:hover {
@@ -278,19 +285,23 @@ a.sidebar-toc-1:not(:first-of-type) { margin-top: 0.8rem; }
     text-align: center;
 }
 
-.sidebarmenu-loop-1 a {
+.sidebarmenu-loop-1 a,
+.sidebarmenu-loop-1 summary > span {
     opacity: .8;
 }
 
-.sidebarmenu-loop-2 a {
+.sidebarmenu-loop-2 a,
+.sidebarmenu-loop-2 summary > span {
     opacity: .6;
 }
 
-.sidebarmenu-loop-3 a {
+.sidebarmenu-loop-3 a,
+.sidebarmenu-loop-3 summary > span {
     opacity: .4;
 }
 
-.sidebarmenu-loop-0 a {
+.sidebarmenu-loop-0 a,
+.sidebarmenu-loop-0 summary > span {
     opacity: .3;
 }
 

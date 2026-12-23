@@ -587,3 +587,42 @@ def test_page_index_natural_sort(create_app, req_ctx):
         ]
     finally:
         create_app.config["PAGE_INDEX_NATURAL_SORT"] = False
+
+
+def _menutree_folder_summary(html, name):
+    """Return the <summary> of a folder in the rendered sidebar page index."""
+    for details in _menutree_details(html):
+        summary = details.find("summary")
+        if summary and summary.get_text(strip=True) == name:
+            return summary
+    raise AssertionError(f"folder {name!r} not found in sidebar")
+
+
+def test_sidebar_menutree_toggle_on_click(create_app, test_client):
+    """Folders link to their page by default, and toggle when configured."""
+    create_app.config["RETAIN_PAGE_NAME_CASE"] = True
+    create_app.config["SIDEBAR_MENUTREE_FOCUS"] = "OFF"
+    _populate_menutree_fixture(create_app.storage)
+
+    rv = test_client.get("/Alpha/PageA")
+    assert rv.status_code == 200
+    summary = _menutree_folder_summary(rv.data.decode(), "Alpha")
+    link = summary.find("a")
+    assert link is not None
+    assert link["href"] == "/Alpha"
+    assert link.get_text(strip=True) == "Alpha"
+
+    create_app.config["SIDEBAR_MENUTREE_TOGGLE_ON_CLICK"] = True
+    rv = test_client.get("/Alpha/PageA")
+    assert rv.status_code == 200
+    html = rv.data.decode()
+    summary = _menutree_folder_summary(html, "Alpha")
+    assert summary.find("a") is None
+    label = summary.find("span")
+    assert label is not None
+    assert label.get_text(strip=True) == "Alpha"
+    # directory contents are still linked
+    assert any(
+        a["href"] == "/Alpha/PageA"
+        for a in _menutree_details(html)[0].find_all("a")
+    )

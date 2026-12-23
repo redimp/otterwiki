@@ -15,7 +15,11 @@
             <li>
                 <details {% if config.SIDEBAR_MENUTREE_FOCUS == "OFF" or (pagepath and pagepath.lower().startswith(value.path.lower())) %}open{% endif %}>
                     <summary class="sidebarmenu">
+                        {%- if config.SIDEBAR_MENUTREE_TOGGLE_ON_CLICK %}
+                        <span>{{value["header"]}}</span>
+                        {%- else %}
                         <a href="/{{value["path"]}}"{% if pagepath and pagepath.lower() == value.path.lower() %} aria-current="page"{% endif %}>{{value["header"]}}</a>
+                        {%- endif %}
                     </summary>
                     <ul class="sidebarmenu sidebarmenu-loop-{{ loop.depth % 4 }}">{{ loop(value["children"].items())}}
                     </ul>

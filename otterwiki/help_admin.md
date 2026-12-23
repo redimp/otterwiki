@@ -86,6 +86,11 @@ and folders are shown alongside the current page:
 - <code>Always display all pages, unfolded</code>: the complete page tree is
   listed and every folder is expanded.
 
+The <code>Clicking a directory name expands or collapses it instead of opening the page</code>
+option changes how directories in the Page Index behave. When enabled, clicking
+a directory name only expands or collapses it, instead of navigating to a page
+with the same name. Directory pages remain accessible via the A-Z page index.
+
 ### Content and Editing Preferences
 
 #### Commit Messages

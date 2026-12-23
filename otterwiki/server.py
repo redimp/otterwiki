@@ -67,6 +67,7 @@ app.config.update(
     PAGE_INDEX_NATURAL_SORT=False,
     SIDEBAR_MENUTREE_MAXDEPTH="",
     SIDEBAR_MENUTREE_FOCUS="SUBTREE",  # OFF
+    SIDEBAR_MENUTREE_TOGGLE_ON_CLICK=False,
     SIDEBAR_CUSTOM_MENU="",
     COMMIT_MESSAGE="REQUIRED",  # OPTIONAL DISABLED
     DEFAULT_COMMIT_MESSAGE="",
@@ -257,6 +258,7 @@ def update_app_config():
                 "NOTIFY_USER_ON_APPROVAL",
                 "RETAIN_PAGE_NAME_CASE",
                 "SIDEBAR_MENUTREE_IGNORE_CASE",
+                "SIDEBAR_MENUTREE_TOGGLE_ON_CLICK",
                 "PAGE_INDEX_NATURAL_SORT",
                 "GIT_WEB_SERVER",
                 "GIT_REMOTE_PUSH_ENABLED",
