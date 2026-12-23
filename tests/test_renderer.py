@@ -75,6 +75,9 @@ def test_toc_avoids_collisions_with_numbered_headings(headings, anchors):
         assert html.count(f'id="{anchor}"') == 1
         assert html.count(f'href="#{anchor}"') == 1
 
+
+def test_toc_resets_between_pages():
+    render.markdown("# Topic\n# Topic\n")
     _, toc, _ = render.markdown("# Topic\n")
     assert toc[0][4] == "topic"
 
