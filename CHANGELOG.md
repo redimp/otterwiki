@@ -7,6 +7,59 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 <!-- insertion marker -->
 
+## [v2.28.2](https://github.com/redimp/otterwiki/releases/tag/v2.28.2) - 2026-12-23
+
+<small>[Compare with v2.28.1](https://github.com/redimp/otterwiki/compare/v2.28.1...v2.28.2)</small>
+
+### Security Fixes
+
+- Escape html blocks that end in an unterminated tag
+  ([ee54cff](https://github.com/redimp/otterwiki/commit/ee54cff)).
+  Thanks to @carfeii for reaching out and reporting this issue.
+- Reject page paths that sanitize to the repository root
+  ([74209ef](https://github.com/redimp/otterwiki/commit/74209ef),
+  [c7ea231](https://github.com/redimp/otterwiki/commit/c7ea231)).
+  Thanks to @nobugpal for reaching out and reporting this issue.
+- Escape page name prefixes in the create and rename buttons
+  ([f1f9e90](https://github.com/redimp/otterwiki/commit/f1f9e90)).
+  Thanks to @ucsurf for reaching out and reporting this issue.
+- Do not list directory symlinks outside the repository
+  ([6be4bb4](https://github.com/redimp/otterwiki/commit/6be4bb4)).
+
+### Bug Fixes
+
+- Reject force pushes and branch deletes via the git http server. Set
+  GIT_WEB_SERVER_ALLOW_FORCE_PUSH=True to allow them
+  ([4a451f4](https://github.com/redimp/otterwiki/commit/4a451f4)).
+- Avoid duplicate heading anchors for numbered titles,
+  [#636](https://github.com/redimp/otterwiki/pull/636) by @leo-chen-ai
+  ([0c92ec2](https://github.com/redimp/otterwiki/commit/0c92ec2),
+  [ff465e9](https://github.com/redimp/otterwiki/commit/ff465e9)).
+- Update links below a renamed page with special characters,
+  [#638](https://github.com/redimp/otterwiki/pull/638) by @draarivpatel-ui
+  ([8b00dc4](https://github.com/redimp/otterwiki/commit/8b00dc4)).
+- Split diff and blame lines only at newlines,
+  [#635](https://github.com/redimp/otterwiki/pull/635) by @imeerkhurram
+  ([9f93066](https://github.com/redimp/otterwiki/commit/9f93066)).
+- Highlight search matches in the text, not in its escaped form,
+  [#634](https://github.com/redimp/otterwiki/pull/634) by @vinilpolepalli
+  ([ac15d99](https://github.com/redimp/otterwiki/commit/ac15d99)).
+- Keep search result snippets in page order,
+  [#633](https://github.com/redimp/otterwiki/pull/633) by @draarivpatel-ui
+  ([f060247](https://github.com/redimp/otterwiki/commit/f060247)).
+
+### Refactoring
+
+- Run git subcommands in the git http server consistently
+  ([190b41d](https://github.com/redimp/otterwiki/commit/190b41d)).
+
+### Misc
+
+- Fix some typos in the documentation,
+  [#632](https://github.com/redimp/otterwiki/pull/632) by @jeis4wpi
+  ([0c4afb0](https://github.com/redimp/otterwiki/commit/0c4afb0),
+  [88cf649](https://github.com/redimp/otterwiki/commit/88cf649)).
+
 ## [v2.28.1](https://github.com/redimp/otterwiki/releases/tag/v2.28.1) - 2026-12-15
 
 <small>[Compare with v2.28.0](https://github.com/redimp/otterwiki/compare/v2.28.0...v2.28.1)</small>
