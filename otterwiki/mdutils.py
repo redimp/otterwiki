@@ -34,6 +34,7 @@ from otterwiki.util import slugify
 __all__ = [
     "Section",
     "parse_sections",
+    "unique_anchor",
     "extract_section",
     "list_anchors",
     "default_anchor",
@@ -195,6 +196,16 @@ def _find_headings(lines: List[str]):
     return headings
 
 
+def unique_anchor(base: str, counts: dict[str, int]) -> str:
+    """Reserve a heading anchor, skipping suffixes taken by other headings."""
+    anchor = base
+    while anchor in counts:
+        counts[base] += 1
+        anchor = f"{base}-{counts[base]}"
+    counts[anchor] = 0
+    return anchor
+
+
 def parse_sections(
     markdown: str,
     anchor_func: Optional[Callable[[str], str]] = None,
@@ -210,13 +221,7 @@ def parse_sections(
     counts: dict[str, int] = {}
     sections: List[Section] = []
     for start, body_start, level, raw_title in _find_headings(lines):
-        base = anchor_func(raw_title)
-        if base in counts:
-            counts[base] += 1
-            anchor = f"{base}-{counts[base]}"
-        else:
-            counts[base] = 0
-            anchor = base
+        anchor = unique_anchor(anchor_func(raw_title), counts)
         sections.append(
             Section(
                 level=level,

@@ -144,3 +144,14 @@ def test_level_independent_lookup():
     # the same slug is queried the same way regardless of heading level
     md = "# top\na\n#### animals\ndeep\n"
     assert extract_section(md, "animals") == "#### animals\ndeep"
+
+
+@pytest.mark.parametrize(
+    "md, expected",
+    [
+        ("# Topic\n# Topic\n# Topic-1\n", ["topic", "topic-1", "topic-1-1"]),
+        ("# Topic\n# Topic-1\n# Topic\n", ["topic", "topic-1", "topic-2"]),
+    ],
+)
+def test_numbered_anchors_match_renderer(md, expected):
+    assert list_anchors(md) == renderer_anchors(md) == expected
