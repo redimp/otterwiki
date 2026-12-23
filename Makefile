@@ -52,7 +52,7 @@ shell: venv
 	FLASK_DEBUG=True FLASK_APP=otterwiki.server OTTERWIKI_SETTINGS=../settings.cfg venv/bin/flask shell
 
 test: venv
-	OTTERWIKI_SETTINGS="" venv/bin/pytest tests docs/plugin_examples/tests
+	OTTERWIKI_SETTINGS="" venv/bin/pytest -n auto tests docs/plugin_examples/tests
 
 tox: venv
 	venv/bin/tox
