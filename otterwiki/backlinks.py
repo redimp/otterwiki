@@ -148,19 +148,21 @@ def _rewrite_url(url, old_pagepath, new_pagepath):
     #
     # First: attachment URLs
     #
-    old_page_dir = quote(_strip_md(old_pagepath).strip("/"), safe="/")
+    old_page = _strip_md(old_pagepath).strip("/")
     new_page_dir = quote(_strip_md(new_pagepath).strip("/"), safe="/")
 
-    old_prefix = "/" + old_page_dir + "/"
+    # Compare the decoded path. The same page name can be encoded in different
+    # ways: url_for() and browsers keep characters like & and ' as they are.
+    segments = path.split("/")
+    depth = old_page.count("/") + 2
+    page_dir = unquote("/".join(segments[:depth]))
 
-    if retain_case:
-        matches = path.startswith(old_prefix)
-    else:
-        matches = path.lower().startswith(old_prefix.lower())
+    if not retain_case:
+        old_page = old_page.lower()
+        page_dir = page_dir.lower()
 
-    if matches:
-        relative = path[len(old_prefix) - 1 :]
-        new_path = "/" + new_page_dir + relative
+    if len(segments) > depth and page_dir == "/" + old_page:
+        new_path = "/" + "/".join([new_page_dir] + segments[depth:])
 
     else:
         #

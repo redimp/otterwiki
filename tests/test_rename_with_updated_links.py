@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 import pytest
+from flask import url_for
 
 from otterwiki import gitstorage
 from otterwiki.plugins import hookimpl
@@ -531,3 +532,28 @@ def test_rename_updates_wikilinks_to_subpages(test_client):
     content = storage.load("sublinker.md")
     assert "[[Moved/Child]]" in content
     assert "[[Child page|Moved/Child]]" in content
+
+
+@pytest.mark.parametrize(
+    "pagename",
+    ["Q&A", "Don't Panic", "Red, Green", "C++", "Über uns", "Docs/Q&A"],
+)
+def test_rename_updates_links_below_page_with_special_characters(
+    test_client, pagename
+):
+    """Links to attachments and subpages must be updated, no matter which
+    characters of the page name url_for() or the browser encode."""
+    storage = test_client.application.storage
+    with test_client.application.test_request_context():
+        page_url = url_for("view", path=pagename)
+    save_shortcut(test_client, pagename, "# Page\n", "created page")
+    save_shortcut(
+        test_client,
+        "Linker",
+        f"![img]({page_url}/a.png)\n[sub]({page_url}/Sub?a=b#c)\n",
+        "created linker",
+    )
+    rename_shortcut(test_client, pagename, "Neuer Name")
+    assert storage.load("linker.md", mode="r") == (
+        "![img](/Neuer%20Name/a.png)\n[sub](/Neuer%20Name/Sub?a=b#c)\n"
+    )
