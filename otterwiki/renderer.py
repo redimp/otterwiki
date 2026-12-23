@@ -568,12 +568,12 @@ class OtterwikiMdRenderer(mistune.HTMLRenderer):
 
     def heading(self, text, level, **attrs):
         raw = Markup(text).striptags()
-        anchor = slugify(raw)
-        try:
-            self.toc_anchors[anchor] += 1
-            anchor = "{}-{}".format(anchor, self.toc_anchors[anchor])
-        except KeyError:
-            self.toc_anchors[anchor] = 0
+        base = anchor = slugify(raw)
+        # A numbered suffix can also be the slug of a different heading.
+        while anchor in self.toc_anchors:
+            self.toc_anchors[base] += 1
+            anchor = "{}-{}".format(base, self.toc_anchors[base])
+        self.toc_anchors[anchor] = 0
 
         rv = '<h{level} id="{anchor}">{text}<a href="#{anchor}" class="anchor"><i class="fas fa-link"></i></a></h{level}>\n'.format(
             level=level,

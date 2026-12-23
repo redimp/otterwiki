@@ -60,6 +60,25 @@ text
     assert "<h1 id=\"head-2-1\"" in html
 
 
+@pytest.mark.parametrize(
+    "headings, anchors",
+    [
+        (["Topic", "Topic", "Topic-1"], ["topic", "topic-1", "topic-1-1"]),
+        (["Topic", "Topic-1", "Topic"], ["topic", "topic-1", "topic-2"]),
+    ],
+)
+def test_toc_avoids_collisions_with_numbered_headings(headings, anchors):
+    md = "".join("# {}\n".format(title) for title in headings)
+    html, toc, _ = render.markdown(md)
+    assert [entry[4] for entry in toc] == anchors
+    for anchor in anchors:
+        assert html.count(f'id="{anchor}"') == 1
+        assert html.count(f'href="#{anchor}"') == 1
+
+    _, toc, _ = render.markdown("# Topic\n")
+    assert toc[0][4] == "topic"
+
+
 def test_codespan():
     html, _, _ = render.markdown("`One Space`")
     assert "One Space" in html
