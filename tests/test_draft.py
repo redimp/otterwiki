@@ -621,3 +621,23 @@ def test_save_conflict_deleted_page(app_with_user, test_client):
 
     Drafts.query.filter_by(pagepath=pagepath).delete()
     db.session.commit()
+
+
+def test_draft_get_does_not_overwrite(app_with_user, test_client):
+    assert app_with_user
+    from otterwiki.models import Drafts
+
+    login(test_client)
+    pagepath = "test_draft_get_does_not_overwrite"
+    content = "secret draft\n"
+    create_draft(test_client, pagepath, content)
+
+    # a GET request must not save (and so overwrite) the draft
+    rv = test_client.get("/{}/draft".format(pagepath))
+    assert rv.status_code != 200
+
+    d = Drafts.query.filter_by(pagepath=pagepath).first()
+    assert d is not None
+    assert d.content == content
+    # clean up
+    Drafts.query.filter_by(pagepath=pagepath).delete()

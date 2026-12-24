@@ -647,7 +647,7 @@ def preview(path):
     )
 
 
-@app.route("/<path:path>/draft", methods=["POST", "GET"])
+@app.route("/<path:path>/draft", methods=["POST"])
 def draft(path):
     p = get_page(path)
     return p.save_draft(
