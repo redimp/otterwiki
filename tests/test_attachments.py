@@ -162,6 +162,43 @@ def test_resize_downscale(test_client):
         assert image.size == expected
 
 
+def test_resize_respects_exif_orientation(test_client):
+    import PIL.Image
+
+    # phones store a portrait photo as a landscape image, 6 means that it
+    # has to be rotated by 90 degrees clockwise: the left half goes to the top
+    stored_image = PIL.Image.new("RGB", (40, 20), "blue")
+    stored_image.paste("red", (0, 0, 20, 20))
+    exif = PIL.Image.Exif()
+    exif[0x0112] = 6
+    buffer = BytesIO()
+    stored_image.save(buffer, format="JPEG", quality=95, exif=exif)
+    test_client._app.storage.store(
+        "test/portrait.jpg",
+        content=buffer.getvalue(),
+        author=("Example Author", "mail@example.com"),
+        message="portrait.jpg",
+        mode="wb",
+    )
+    for query, expected in [
+        ("thumbnail=20", (10, 20)),
+        ("width=10", (10, 20)),
+        ("height=20", (10, 20)),
+        ("width=10&height=10", (10, 10)),
+    ]:
+        response = test_client.get(f"/Test/portrait.jpg?{query}")
+        assert response.status_code == 200
+        image = PIL.Image.open(BytesIO(response.data))
+        assert image.format == "JPEG"
+        assert image.size == expected
+        # the thumbnail must not be rotated a second time by the browser
+        assert image.getexif().get(0x0112, 1) == 1
+        red, _, blue = image.getpixel((5, 1))
+        assert red > blue
+        red, _, blue = image.getpixel((5, image.height - 2))
+        assert red < blue
+
+
 def test_resize_invalid_dimensions(test_client):
     for query in [
         "width=0",

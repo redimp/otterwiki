@@ -13,6 +13,7 @@ from urllib.parse import quote_from_bytes, unquote
 import textwrap
 
 import PIL.Image
+import PIL.ImageOps
 from flask import (
     abort,
     jsonify,
@@ -1989,6 +1990,9 @@ class Attachment:
 
         t_start = timer()
         image = PIL.Image.open(BytesIO(storage.load(self.filepath, mode="rb")))
+        # browsers rotate photos by their EXIF orientation, which is not part of
+        # the thumbnail, so apply it to the image
+        PIL.ImageOps.exif_transpose(image, in_place=True)
         # store image information
         aspect_ratio = image.width / image.height
         orig_format = image.format
