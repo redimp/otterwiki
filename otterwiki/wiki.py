@@ -1990,6 +1990,10 @@ class Attachment:
 
         t_start = timer()
         image = PIL.Image.open(BytesIO(storage.load(self.filepath, mode="rb")))
+        if width is None and height is None:
+            # exif_transpose() loads the image. Large JPEGs can be decoded at a
+            # reduced size, thumbnail() keeps the same factor of two for quality
+            image.draft(None, (2 * size, 2 * size))
         # browsers rotate photos by their EXIF orientation, which is not part of
         # the thumbnail, so apply it to the image
         PIL.ImageOps.exif_transpose(image, in_place=True)
