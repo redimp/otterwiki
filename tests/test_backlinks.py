@@ -183,6 +183,48 @@ def test_rename_backlinks_retain_page_name_case(
             "[Description](/Path%20With%20Spaces/Target%20Page)",
             "[Description](/Path%20With%20Spaces/Renamed%20Page)",
         ),
+        (
+            "Pathto/Targetpage",
+            "Pathto/Renamedpage",
+            '[Description](/Pathto/Targetpage "Title")',
+            '[Description](/Pathto/Renamedpage "Title")',
+        ),
+        (
+            "Pathto/Targetpage",
+            "Pathto/Renamedpage",
+            "[Description](/Pathto/Targetpage 'Smile :)')",
+            "[Description](/Pathto/Renamedpage 'Smile :)')",
+        ),
+        (
+            "Pathto/Targetpage",
+            "Pathto/Renamedpage",
+            "[Description](/Pathto/Targetpage (Title))",
+            "[Description](/Pathto/Renamedpage (Title))",
+        ),
+        (
+            "Pathto/Targetpage",
+            "Pathto/Renamedpage",
+            '[![](/Pathto/Targetpage/otter.png "Otter (1)")](/Pathto/Targetpage "Title")',
+            '[![](/Pathto/Renamedpage/otter.png "Otter (1)")](/Pathto/Renamedpage "Title")',
+        ),
+        (
+            "Notes (2024)",
+            "Notes",
+            "([Description](/Notes%20(2024))) (see [Description](/Notes%20(2024)))",
+            "([Description](/Notes)) (see [Description](/Notes))",
+        ),
+        (
+            "Notes (2024)",
+            "Notes",
+            '![Otter](/Notes%20(2024)/otter.png "Otter")',
+            '![Otter](/Notes/otter.png "Otter")',
+        ),
+        (
+            "Notes (2024)",
+            "Notes",
+            "[![Otter](/Notes%20(2024)/otter.png)](/Notes%20(2024)#sub-heading)",
+            "[![Otter](/Notes/otter.png)](/Notes#sub-heading)",
+        ),
     ],
 )
 def test_rename_backlinks_supported_links(
