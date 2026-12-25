@@ -17,15 +17,36 @@ from urllib.parse import quote, unquote
 # WikiLink inner content never contains a closing bracket.
 WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
 
+# The possessive quantifiers (++, *+, ?+) keep the matching linear.
+
+# A url without whitespace, parentheses have to be balanced.
+# Example: /Notes%20(2024)
+_URL = r"(?:[^()\s]|\([^()\s]*\))++"
+
+# The optional title after the url: "title", 'title' or (title)
+_TITLE = (
+    r"(?:\s++(?:"
+    r'"(?:\\.|[^"\\\n])*+"'
+    r"|'(?:\\.|[^'\\\n])*+'"
+    r"|\((?:\\.|[^()\\\n])*+\)"
+    r"))?+\s*+"
+)
+
+# Captures the url and the title of a link to a page or an attachment.
+# Anything else is captured up to the first closing parenthesis.
+_TARGET = rf"\((/{_URL}(?=[\s)])|/[^)]++)({_TITLE})\)"
+
 # Matches nested images inside links
-IMAGE_LINK_WRAPPER_RE = re.compile(r"\[(!\[[^\]]*\]\([^)]+\))\]\((/[^)]+)\)")
+IMAGE_LINK_WRAPPER_RE = re.compile(
+    rf"\[(!\[[^\]]*\]\((?:{_URL}{_TITLE}|[^)]++)\))\]{_TARGET}"
+)
 
 # Matches a Markdown image link
-IMAGE_LINK_RE = re.compile(r"!\[([^\]]*)\]\((/[^)]+)\)")
+IMAGE_LINK_RE = re.compile(rf"!\[([^\]]*)\]{_TARGET}")
 
 # Matches Markdown links
-# Example: [text](/Parent/ChildPage)
-MARKDOWN_LINK_RE = re.compile(r"\[([^\]]+)\]\((/[^)]+)\)")
+# Example: [text](/Parent/ChildPage "title")
+MARKDOWN_LINK_RE = re.compile(rf"\[([^\]]+)\]{_TARGET}")
 
 
 def _strip_md(pagepath):
@@ -101,8 +122,7 @@ def _rewrite_inner(inner, old_key, new_pagepath, linktitle_style):
 def _rewrite_attachment(match, old_pagepath, new_pagepath):
     """Rewrite Markdown image links pointing to attachments on a renamed page."""
 
-    alt = match.group(1)
-    url = match.group(2)
+    alt, url, title = match.groups()
 
     new_url = _rewrite_url(
         url,
@@ -110,14 +130,13 @@ def _rewrite_attachment(match, old_pagepath, new_pagepath):
         new_pagepath,
     )
 
-    return f"![{alt}]({new_url})"
+    return f"![{alt}]({new_url}{title})"
 
 
 def _rewrite_markdown_link(match, new_pagepath, old_pagepath):
     """Rewrite Markdown links pointing to a renamed page."""
 
-    text = match.group(1)
-    url = match.group(2)
+    text, url, title = match.groups()
 
     new_url = _rewrite_url(
         url,
@@ -125,7 +144,7 @@ def _rewrite_markdown_link(match, new_pagepath, old_pagepath):
         new_pagepath,
     )
 
-    return f"[{text}]({new_url})"
+    return f"[{text}]({new_url}{title})"
 
 
 def _rewrite_url(url, old_pagepath, new_pagepath):
@@ -205,9 +224,9 @@ def _rewrite_content(
         return "[[" + new_inner + "]]"
 
     def wrapper_repl(match):
-        image = match.group(1)
-        url = _rewrite_url(match.group(2), old_pagepath, new_pagepath)
-        return f"[{image}]({url})"
+        image, url, title = match.groups()
+        new_url = _rewrite_url(url, old_pagepath, new_pagepath)
+        return f"[{image}]({new_url}{title})"
 
     def attachment_repl(match):
         return _rewrite_attachment(match, old_pagepath, new_pagepath)

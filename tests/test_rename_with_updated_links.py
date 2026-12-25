@@ -536,7 +536,15 @@ def test_rename_updates_wikilinks_to_subpages(test_client):
 
 @pytest.mark.parametrize(
     "pagename",
-    ["Q&A", "Don't Panic", "Red, Green", "C++", "Über uns", "Docs/Q&A"],
+    [
+        "Q&A",
+        "Don't Panic",
+        "Red, Green",
+        "C++",
+        "Über uns",
+        "Docs/Q&A",
+        "Notes (2024)",
+    ],
 )
 def test_rename_updates_links_below_page_with_special_characters(
     test_client, pagename
