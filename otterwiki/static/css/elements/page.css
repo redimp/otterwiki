@@ -1,4 +1,31 @@
 /* page tweaks */
+
+/* The direction of a page is detected by the browser (dir="auto"). Each block
+ * orders its text on its own, so that pages can mix both directions. */
+.page h1, .page h2, .page h3,
+.page h4, .page h5, .page h6,
+.page p, .page li,
+.page th, .page td {
+    unicode-bidi: plaintext;
+}
+
+/* List items, table cells etc. inherit the side of the page and stay next to
+ * their bullet, top level paragraphs and headings follow their own text. */
+.page:dir(ltr) { text-align: left; }
+.page:dir(rtl) { text-align: right; }
+.page > :is(h1, h2, h3, h4, h5, h6, p):not([align]) {
+    text-align: start;
+}
+
+/* code is always left-to-right */
+.page pre,
+.page code,
+.page .code,
+.page .highlight {
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
 .page h1, .page h2, .page h3,
 .page h4, .page h5, .page h6 {
     font-weight: 400;
@@ -18,14 +45,14 @@
 
 .page li {
     margin-bottom: 0.2rem;
-    margin-left: 1.5rem;
+    margin-inline-start: 1.5rem;
 }
 
 /* may the li insanity begin */
 
 .page ul,
 .page ol {
-    padding-left: 1rem;
+    padding-inline-start: 1rem;
     list-style-position: outside;
 }
 
@@ -73,8 +100,8 @@
 }
 
 .page blockquote {
-    border-left: 2px solid rgba(24,144,255,0.5);
-    padding-left: 1rem;
+    border-inline-start: 2px solid rgba(24,144,255,0.5);
+    padding-inline-start: 1rem;
     margin-inline-start: 0rem;
     margin-inline-end: 0rem;
     background-color: rgba(200,200,200,0.1);
@@ -103,13 +130,13 @@
 .page table > tfoot > tr > th,
 .page table > tfoot > tr > td {
     border-bottom: 1px solid rgba(255,255,255,0.5);
-    border-right: 1px solid rgba(255,255,255,0.5);
+    border-inline-end: 1px solid rgba(255,255,255,0.5);
 }
 
 .page table > thead > tr > :last-child,
 .page table > tbody > tr > :last-child,
 .page table > tfoot > tr > :last-child {
-    border-right: 0;
+    border-inline-end: 0;
 }
 
 .page table > :last-child > tr:last-child > td,
