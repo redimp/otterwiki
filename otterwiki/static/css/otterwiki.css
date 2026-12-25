@@ -50,7 +50,7 @@ a.anchor:hover {
     text-decoration: none;
     font-size: 40%;
     position: relative;
-    margin-left: 1rem;
+    margin-inline-start: 1rem;
     bottom: 0.4rem;
     opacity: 0;
 }
@@ -189,7 +189,7 @@ pre.mermaid {
 }
 
 .quote-alert {
-    border-left: .3rem solid;
+    border-inline-start: .3rem solid;
     padding: 0.5rem 2rem;
     margin: 1rem 0em;
     background-color: rgba(0, 0, 0, 0.05);
@@ -200,7 +200,7 @@ pre.mermaid {
 }
 /* quote alert header */
 .quote-alert-header i {
-    padding: 0 .5rem 0 0;
+    padding-inline-end: .5rem;
     font-size: 1.6rem;
 }
 /* quote alert header */
@@ -412,11 +412,11 @@ pre.mermaid {
 
 /* task list */
 .task-list-item-checkbox {
-    margin-right: 1rem;
+    margin-inline-end: 1rem;
     /* disable checkbox without using the disabled property */
     position: relative;
     pointer-events: none;
-    margin-left: -2.3rem;
+    margin-inline-start: -2.3rem;
 }
 
 .page ul li.task-list-item,
@@ -596,7 +596,7 @@ mark {
   display: inline-block;
   width: 12px;
   height: 12px;
-  margin-left: 4px;
+  margin-inline-start: 4px;
   background-color: currentColor;
   mask: url("data:image/svg+xml;utf8,\
   <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'><path d='M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/><polyline points='15 3 21 3 21 9'/><line x1='10' y1='14' x2='21' y2='3'/></svg>")
