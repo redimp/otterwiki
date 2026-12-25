@@ -1232,7 +1232,9 @@ def test_imageframe_git_directory_blocked(create_app):
     assert "not found" in html
     assert (
         "<img"
-        not in html.split('<article class="page">')[1].split("</article>")[0]
+        not in html.split('<article class="page" dir="auto">')[1].split(
+            "</article>"
+        )[0]
     )
 
 
