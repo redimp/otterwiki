@@ -9,7 +9,11 @@ to the new page name instead.
 import re
 
 from otterwiki.server import app, storage
-from otterwiki.util import clean_slashes, sanitize_pagename
+from otterwiki.util import (
+    clean_slashes,
+    sanitize_dotted_pagepath,
+    sanitize_pagename,
+)
 from urllib.parse import quote, unquote
 
 """Rewrite WikiLinks and images pointing to a renamed page."""
@@ -87,11 +91,13 @@ def _split_link_title(inner, linktitle_style):
 def _get_target(page, old_key):
     """Return the filename of the page that opens for a link to ``page``.
 
-    The renamed file has been moved already, so compare its name first.
+    The renamed file has been moved already, so a link to a file with dots
+    in its name is compared first.
     """
     from otterwiki.helper import get_filename, get_filename_for_link
 
-    if get_filename(page) == old_key:
+    dotted = sanitize_dotted_pagepath(page)
+    if dotted is not None and get_filename(dotted) == old_key:
         return old_key
     return get_filename_for_link(page)
 
@@ -195,8 +201,11 @@ def _rewrite_url(url, old_pagepath, new_pagepath):
     # a directory with the exact name belongs to another page
     if len(segments) > depth and (
         page_dir == old_page
-        or sanitize_pagename(page_dir) == old_page
-        and not storage.isdir(page_dir)
+        or (
+            sanitize_pagename(page_dir) == old_page
+            # exists() is False for paths outside of the repository
+            and not (storage.exists(page_dir) and storage.isdir(page_dir))
+        )
     ):
         new_path = "/" + "/".join([new_page_dir] + segments[depth:])
 

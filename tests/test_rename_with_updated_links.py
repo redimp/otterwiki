@@ -616,7 +616,28 @@ def test_rename_keeps_links_to_existing_page_with_dots(test_client):
     save_shortcut(test_client, "Linker", content, "created linker")
     rename_shortcut(test_client, "version12", "Twelve")
     assert storage.load("linker.md") == content
+    # without .md, the link opens version12
+    dotless = "[[version1.2]] [c](/version1.2)\n"
+    save_shortcut(test_client, "Linker", content + dotless, "changed linker")
     rename_shortcut(test_client, "version1.2.md", "One Two")
     assert storage.load("linker.md") == (
-        "[[One Two]] [a](/One%20Two) [b](/One%20Two/a.txt)\n"
+        "[[One Two]] [a](/One%20Two) [b](/One%20Two/a.txt)\n" + dotless
     )
+
+
+def test_rename_does_not_reveal_directories_outside_of_the_repository(
+    test_client,
+):
+    """Whether a link is rewritten must not depend on a directory outside
+    of the repository."""
+    storage = test_client.application.storage
+    save_shortcut(test_client, "outside", "# Page\n", "created page")
+    content = "[a](/..%2Foutside/x.png)\n"
+    save_shortcut(test_client, "Linker", content, "created linker")
+    outside = os.path.join(os.path.dirname(storage.path), "outside")
+    os.mkdir(outside)
+    try:
+        rename_shortcut(test_client, "outside", "New Name")
+    finally:
+        os.rmdir(outside)
+    assert storage.load("linker.md") == "[a](/New%20Name/x.png)\n"

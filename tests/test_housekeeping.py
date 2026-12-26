@@ -396,7 +396,7 @@ Also anchor-only link [[#local-anchor]].
             (
                 "linker.md",
                 "[[Version 1.2]] [[What is new?#top]] [[Dr. Who]]"
-                " [[Missing 1.2]]\n",
+                " [[Missing 1.2]] [[!]]\n",
             ),
         ]:
             storage.store(filename, content, message="add", author=author)
@@ -410,6 +410,7 @@ Also anchor-only link [[#local-anchor]].
         ).data.decode()
 
         assert "Missing 1.2" in html
+        assert ">!</a>" in html
         assert "Version 1.2" not in html
         assert "What is new?" not in html
         assert "Dr. Who" not in html
