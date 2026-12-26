@@ -281,3 +281,24 @@ a.sample {
         html = str(data['preview_content'])
         assert cursormagicword not in html
         assert html.count(render.htmlcursor.strip()) == 1
+
+
+def test_text_direction(test_client):
+    # the browser detects the direction of the content, see #364
+    content = "# דף\n\nصفحة\n"
+    rv = test_client.post("/Rtl/preview", data={"content": content})
+    assert rv.status_code == 200
+    soup = bs4.BeautifulSoup(rv.get_json()["preview_content"], "html.parser")
+    page = soup.find("div", class_="page")
+    assert page and page["dir"] == "auto"
+    # the saved page
+    rv = test_client.post(
+        "/Rtl/save",
+        data={"content": content, "commit": "added page"},
+        follow_redirects=True,
+    )
+    assert rv.status_code == 200
+    page = bs4.BeautifulSoup(rv.data, "html.parser").find(
+        "article", class_="page"
+    )
+    assert page and page["dir"] == "auto"
