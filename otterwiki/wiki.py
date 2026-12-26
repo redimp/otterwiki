@@ -294,8 +294,11 @@ class Changelog:
         )
         # Logo
         if app.config["SITE_LOGO"] and app.config["SITE_LOGO"].startswith("/"):
-            fg.logo(url_for("index", _external=True) + app.config["SITE_LOGO"])
-        if app.config["SITE_LOGO"] and app.config[
+            fg.logo(
+                url_for("index", _external=True).rstrip("/")
+                + app.config["SITE_LOGO"]
+            )
+        elif app.config["SITE_LOGO"] and app.config[
             "SITE_LOGO"
         ].lower().startswith(("http:/", "https:/")):
             fg.logo(app.config["SITE_LOGO"])
