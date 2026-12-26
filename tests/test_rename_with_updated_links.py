@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+from urllib.parse import quote
 
 import pytest
 from flask import url_for
@@ -564,4 +565,58 @@ def test_rename_updates_links_below_page_with_special_characters(
     rename_shortcut(test_client, pagename, "Neuer Name")
     assert storage.load("linker.md", mode="r") == (
         "![img](/Neuer%20Name/a.png)\n[sub](/Neuer%20Name/Sub?a=b#c)\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "link, pagename",
+    [
+        ("Version 1.2", "Version 12"),
+        ("What is new?", "What is new"),
+        ("Hello World!", "Hello World"),
+        ("Docs/Dr. Who", "Docs/Dr Who"),
+    ],
+)
+def test_rename_updates_links_with_characters_dropped_from_pagenames(
+    test_client, link, pagename
+):
+    """Characters like . ? and ! can't be part of a page name, a link with
+    them opens the page without them. Such links must follow a rename."""
+    storage = test_client.application.storage
+    save_shortcut(test_client, pagename, "# Page\n", "created page")
+    url = quote(link)
+    assert test_client.get(f"/{url}").status_code == 200
+    save_shortcut(
+        test_client,
+        "Linker",
+        f"[[{link}]] [[Title|{link}#top]] [[{link}/Sub v1.0]]\n"
+        f"[page](/{url}) [sub](/{url}/Sub%20v1.0)\n",
+        "created linker",
+    )
+    rename_shortcut(test_client, pagename, "New Name")
+    assert storage.load("linker.md") == (
+        "[[New Name]] [[Title|New Name#top]] [[New Name/Sub v1.0]]\n"
+        "[page](/New%20Name) [sub](/New%20Name/Sub%20v1.0)\n"
+    )
+
+
+def test_rename_keeps_links_to_existing_page_with_dots(test_client):
+    """/version1.2.md opens the file with the dot if there is one, so it is
+    not a link to version12. The same goes for its attachments."""
+    storage = test_client.application.storage
+    for filename in ["version1.2.md", "version1.2/a.txt"]:
+        storage.store(
+            filename,
+            "# Version 1.2\n",
+            message="added",
+            author=("Test User", "mail@example.org"),
+        )
+    save_shortcut(test_client, "version12", "# Twelve\n", "created page")
+    content = "[[version1.2.md]] [a](/version1.2.md) [b](/version1.2/a.txt)\n"
+    save_shortcut(test_client, "Linker", content, "created linker")
+    rename_shortcut(test_client, "version12", "Twelve")
+    assert storage.load("linker.md") == content
+    rename_shortcut(test_client, "version1.2.md", "One Two")
+    assert storage.load("linker.md") == (
+        "[[One Two]] [a](/One%20Two) [b](/One%20Two/a.txt)\n"
     )

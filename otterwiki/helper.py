@@ -30,6 +30,7 @@ from otterwiki.util import (
     sha256sum,
     get_header,
     sanitize_dotted_pagepath,
+    sanitize_pagename,
 )
 from otterwiki.models import Cache
 
@@ -213,6 +214,18 @@ def resolve_dotted_pagepath(pagepath):
     if dotted is None or not storage.exists(get_filename(dotted)):
         return None
     return dotted
+
+
+def get_filename_for_link(pagepath):
+    '''Return the filename of the page that opens for a link to pagepath.
+
+    Some characters can't be part of a page name and are ignored in links,
+    so [[Version 1.2]] opens "version 12.md".
+    '''
+    return get_filename(
+        resolve_dotted_pagepath(pagepath)
+        or sanitize_pagename(pagepath, handle_md=True)
+    )
 
 
 def get_pagepath_for_url(filename, header=None):

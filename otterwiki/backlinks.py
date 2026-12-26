@@ -9,6 +9,7 @@ to the new page name instead.
 import re
 
 from otterwiki.server import app, storage
+from otterwiki.util import clean_slashes, sanitize_pagename
 from urllib.parse import quote, unquote
 
 """Rewrite WikiLinks and images pointing to a renamed page."""
@@ -83,10 +84,20 @@ def _split_link_title(inner, linktitle_style):
     return inner, None
 
 
+def _get_target(page, old_key):
+    """Return the filename of the page that opens for a link to ``page``.
+
+    The renamed file has been moved already, so compare its name first.
+    """
+    from otterwiki.helper import get_filename, get_filename_for_link
+
+    if get_filename(page) == old_key:
+        return old_key
+    return get_filename_for_link(page)
+
+
 def _rewrite_inner(inner, old_key, new_pagepath, linktitle_style):
     """Return the rewritten inner content, or None if it doesn't match."""
-    from otterwiki.helper import get_filename
-
     link_part, title_part = _split_link_title(inner, linktitle_style)
 
     # preserve a leading slash (absolute links) and any #anchor
@@ -99,12 +110,13 @@ def _rewrite_inner(inner, old_key, new_pagepath, linktitle_style):
 
     # resolve the link target to its on-disk filename and compare.
     old_dir = old_key[:-3] + "/"
-    target = get_filename(page)
+    target = _get_target(page, old_key)
     if target == old_key:
         new_page = new_pagepath
     elif target.startswith(old_dir):
         # a subpage moved along with its parent
-        new_page = new_pagepath.rstrip("/") + "/" + page[len(old_dir) :]
+        subpage = clean_slashes(page).split("/")[old_dir.count("/") :]
+        new_page = "/".join([new_pagepath.rstrip("/")] + subpage)
     else:
         return None
 
@@ -174,13 +186,18 @@ def _rewrite_url(url, old_pagepath, new_pagepath):
     # ways: url_for() and browsers keep characters like & and ' as they are.
     segments = path.split("/")
     depth = old_page.count("/") + 2
-    page_dir = unquote("/".join(segments[:depth]))
+    page_dir = unquote("/".join(segments[1:depth]))
 
     if not retain_case:
         old_page = old_page.lower()
         page_dir = page_dir.lower()
 
-    if len(segments) > depth and page_dir == "/" + old_page:
+    # a directory with the exact name belongs to another page
+    if len(segments) > depth and (
+        page_dir == old_page
+        or sanitize_pagename(page_dir) == old_page
+        and not storage.isdir(page_dir)
+    ):
         new_path = "/" + "/".join([new_page_dir] + segments[depth:])
 
     else:
@@ -195,7 +212,7 @@ def _rewrite_url(url, old_pagepath, new_pagepath):
             return url
 
         old_key = get_filename(old_pagepath)
-        if get_filename(page) != old_key:
+        if _get_target(page, old_key) != old_key:
             return url
 
         encoded = quote(new_pagepath, safe="/")

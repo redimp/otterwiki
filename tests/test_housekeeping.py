@@ -381,6 +381,39 @@ Also anchor-only link [[#local-anchor]].
         )
         assert "broken" in html.lower()
 
+    def test_housekeeping_broken_wikilinks_with_dropped_characters(
+        self, app_with_user, admin_client
+    ):
+        """Links that open a page or directory although page names can't
+        contain characters like . ? and ! are not broken."""
+        from otterwiki.server import storage
+
+        author = ("Test User", "mail@example.org")
+        for filename, content in [
+            ("version 12.md", "# Version 1.2\n"),
+            ("what is new.md", "# What is new?\n"),
+            ("dr who/notes.md", "# Notes\n"),
+            (
+                "linker.md",
+                "[[Version 1.2]] [[What is new?#top]] [[Dr. Who]]"
+                " [[Missing 1.2]]\n",
+            ),
+        ]:
+            storage.store(filename, content, message="add", author=author)
+        for path in ["Version 1.2", "What is new%3F", "Dr. Who"]:
+            assert admin_client.get(f"/{path}").status_code == 200
+
+        html = admin_client.post(
+            "/-/housekeeping",
+            data={"task": "brokenwikilinks"},
+            follow_redirects=True,
+        ).data.decode()
+
+        assert "Missing 1.2" in html
+        assert "Version 1.2" not in html
+        assert "What is new?" not in html
+        assert "Dr. Who" not in html
+
     def test_housekeeping_broken_wikilinks_case_sensitivity(
         self, app_with_user, admin_client
     ):
