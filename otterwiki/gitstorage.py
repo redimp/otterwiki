@@ -52,6 +52,19 @@ except NameError:
 _REVISION_RE = re.compile(r"\A(?:HEAD|[0-9a-fA-F]{4,64})\Z")
 
 
+def _actor(author):
+    """
+    Return a git.Actor for the (name, email) tuple `author`.
+
+    GitPython refuses to commit an identity that contains "<", ">" or a
+    line feed. The commit is the last step of a change, so the change would
+    stay staged and end up in the next commit of another user. Drop these
+    characters, like git does.
+    """
+    name, email = (re.sub(r"[<>\n]", "", v or "") for v in author)
+    return git.Actor(name, email)
+
+
 class GitStorage(object):
     def __init__(self, path, initialize=False, allow_external_symlinks=False):
         # make path absolute
@@ -495,7 +508,7 @@ class GitStorage(object):
 
         # commit to git
         index = self.repo.index
-        actor = git.Actor(author[0], author[1])
+        actor = _actor(author)
         index.commit(message, author=actor)
 
         plugin_manager.hook.repository_changed(changed_files=[filename])
@@ -517,7 +530,7 @@ class GitStorage(object):
                 raise StorageError(
                     "index.add {} in commit failed.".format(filenames)
                 )
-        actor = git.Actor(author[0], author[1])
+        actor = _actor(author)
         index.commit(message, author=actor)
 
         changed_list = (
@@ -586,7 +599,7 @@ class GitStorage(object):
 
     def revert(self, revision, message="", author=("", "")):
         self._validate_revision(revision)
-        actor = git.Actor(author[0], author[1])
+        actor = _actor(author)
         try:
             self.repo.git.revert(revision, "--no-commit")
         except git.exc.GitCommandError:
@@ -596,7 +609,7 @@ class GitStorage(object):
                 pass
             raise StorageError("Revert failed.")
 
-        actor = git.Actor(author[0], author[1])
+        actor = _actor(author)
         commit = self.repo.index.commit(message, author=actor)
 
         changed_files = list(commit.stats.files.keys())
@@ -636,7 +649,7 @@ class GitStorage(object):
 
         # or this will raise an exception
         self.repo.index.remove(filename_remove, working_tree=True, r=True)
-        actor = git.Actor(author[0], author[1])
+        actor = _actor(author)
         if message is None:
             message = "Deleted {}.".format(filename_remove)
         self.repo.index.commit(message, author=actor)

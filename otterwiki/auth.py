@@ -437,6 +437,8 @@ class SimpleAuth:
             new_name = form.get("name")
             if len(new_name) < 1:
                 toast("Your name must be at least one character.")
+            elif not (name_check := is_valid_name(new_name))[0]:
+                toast(f"Error: Your {name_check[1]}", "error")
             else:
                 # update name
                 current_user.name = new_name

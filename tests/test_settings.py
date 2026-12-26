@@ -137,3 +137,14 @@ def test_settings_change_password(app_with_user, test_client):
         'The password must be at least {} characters long.'.format(pwminlen)
         in rv.data.decode()
     )
+
+
+@pytest.mark.parametrize("name", ["Test <3", "Test\nUser", "Test> User"])
+def test_settings_update_name_invalid(app_with_user, other_client, name):
+    from otterwiki.auth import SimpleAuth
+
+    rv = other_client.post(
+        "/-/settings", data={"name": name}, follow_redirects=True
+    )
+    assert "Your name was updated successfully" not in rv.data.decode()
+    assert SimpleAuth.User.query.filter_by(name=name).first() is None

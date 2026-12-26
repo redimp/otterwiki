@@ -810,3 +810,24 @@ def test_islink(storage, outside_file):
 
     assert storage.islink("external") is True
     assert storage.islink("gitlink") is False
+
+
+@pytest.mark.parametrize("name", ["Mallory <3", "Mal\nlory", "Mallory>"])
+def test_author_with_special_characters(storage, name):
+    mallory = (name, "mallory@example.com")
+    bob = ("Bob", "bob@example.com")
+    storage.store("other.md", content="one\n", author=bob, message="add")
+    storage.store("old.md", content="old\n", author=bob, message="add")
+    # every change is committed under the name of its author
+    storage.store("page.md", content="page\n", author=mallory, message="add")
+    storage.delete("old.md", author=mallory, message="delete")
+    storage.store("new.md", content="new\n", author=bob, message="add")
+    revision = storage.log("new.md")[0]["revision"]
+    storage.revert(revision, author=mallory, message="revert")
+    storage.commit("other.md", author=mallory, message="commit", no_add=True)
+    for filename in ["page.md", "old.md", "new.md"]:
+        assert storage.log(filename)[0]["author_name"].startswith("Mal")
+    assert storage.repo.git.status("--porcelain") == ""
+    # nothing is left for the next commit
+    storage.store("other.md", content="two\n", author=bob, message="edit")
+    assert storage.log()[0]["files"] == ["other.md"]
