@@ -833,9 +833,12 @@ def test_datatable_csv_column_selection_by_index0(create_app):
     assert "Date" not in table.decode_contents()
 
 
-def test_datatable_csv_column_selection_by_name(create_app):
+@pytest.mark.parametrize("bom", ["", "\ufeff"])
+def test_datatable_csv_column_selection_by_name(create_app, bom):
     author = ("Test Author", "test@example.com")
-    csv_content = "Name;Score;Date\nAlice;42;2024-01-01\nBob;7;2024-02-01\n"
+    csv_content = (
+        f"{bom}Name;Score;Date\nAlice;42;2024-01-01\nBob;7;2024-02-01\n"
+    )
     create_app.storage.store(
         "csvpage_colname.md",
         content="# CSV Test\n{{datatable\n|src=data.csv\n|columns=Name,Score\n}}\n",

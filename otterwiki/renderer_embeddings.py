@@ -262,7 +262,7 @@ Options specific to CSV:
             raise ValueError(f'csv attachment "{src}" not found.')
         try:
             with open(
-                attachment.abspath, 'r', encoding='utf-8', newline=''
+                attachment.abspath, 'r', encoding='utf-8-sig', newline=''
             ) as f:
                 content = f.read()
         except OSError:
