@@ -20,7 +20,9 @@ from otterwiki.auth import has_permission, get_author
 from otterwiki.helper import (
     url_for,
     toast,
+    get_attachment_directoryname,
     get_filename,
+    get_filename_for_link,
     get_pagepath_for_url,
 )
 
@@ -287,10 +289,14 @@ def handle_housekeeping_brokenwikilinks(form):
                 )
                 page_path = resolved_path.replace(os.sep, "/").lstrip("./")
 
-            page_file = get_filename(page_path)
+            page_file = get_filename_for_link(page_path)
+            page_dir = get_attachment_directoryname(page_file)
 
-            # check if page exists as file or directory
-            page_exists = storage.exists(page_file) or storage.isdir(page_path)
+            # check if page exists as file or directory, nothing is left of
+            # the name in a link like [[!]]
+            page_exists = page_dir != "" and (
+                storage.exists(page_file) or storage.isdir(page_dir)
+            )
 
             if not page_exists:
                 broken_links.append(display_link)
