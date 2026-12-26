@@ -73,3 +73,33 @@ def test_feed_atom_self_link(test_client):
     response = test_client.get('/-/changelog/feed.atom')
     xml = response.data.decode()
     assert 'feed.atom' in xml
+
+
+def test_feed_atom_relative_site_logo(create_app, test_client):
+    create_app.config['SITE_LOGO'] = '/static/img/custom-logo.png'
+    response = test_client.get('/-/changelog/feed.atom')
+    assert response.status_code == 200
+    root = fromstring(response.data)
+    logo = root.find('{http://www.w3.org/2005/Atom}logo')
+    assert logo is not None
+    assert logo.text == 'http://localhost/static/img/custom-logo.png'
+
+
+def test_feed_atom_absolute_site_logo(create_app, test_client):
+    create_app.config['SITE_LOGO'] = 'https://example.com/logo.png'
+    response = test_client.get('/-/changelog/feed.atom')
+    assert response.status_code == 200
+    root = fromstring(response.data)
+    logo = root.find('{http://www.w3.org/2005/Atom}logo')
+    assert logo is not None
+    assert logo.text == 'https://example.com/logo.png'
+
+
+def test_feed_atom_default_site_logo(create_app, test_client):
+    create_app.config['SITE_LOGO'] = None
+    response = test_client.get('/-/changelog/feed.atom')
+    assert response.status_code == 200
+    root = fromstring(response.data)
+    logo = root.find('{http://www.w3.org/2005/Atom}logo')
+    assert logo is not None
+    assert logo.text == 'http://localhost/static/img/otterhead.png'
