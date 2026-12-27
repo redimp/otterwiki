@@ -14,6 +14,13 @@ PLATFORM ?= "linux/arm64,linux/amd64,linux/arm/v7,linux/arm/v6"
 PLATFORM_QUICK ?= "linux/arm64,linux/amd64"
 HELM_VERSION := $(shell grep ^version helm/Chart.yaml | awk '{print $$2}')
 BRANCH := $(shell git rev-parse --abbrev-ref HEAD)
+# registry build cache: keeps the layers (incl. the compile-stage) between
+# builds, so the slow emulated arm builds do not rebuild the wheels each time.
+# Release builds use $(CACHE_REF), dev builds write to $(CACHE_REF)-dev and
+# read from both, so a dev build never drops platforms from the release cache
+CACHE_REF ?= redimp/otterwiki:buildcache
+CACHE_FROM = --cache-from type=registry,ref=$(CACHE_REF)$(1)
+CACHE_TO = --cache-to type=registry,ref=$(CACHE_REF)$(1),mode=max,ignore-error=true
 # sanitize the branch name into a valid docker tag (replace invalid chars with -)
 BRANCH_TAG := $(shell git rev-parse --abbrev-ref HEAD | sed 's/[^a-zA-Z0-9_.-]/-/g')
 
@@ -98,9 +105,9 @@ docker-run-slim:
 
 docker-platform-test:
 ifeq ($(strip $(shell git rev-parse --abbrev-ref HEAD)),main)
-	docker buildx build --platform $(PLATFORM) --target test-stage .
+	docker buildx build --platform $(PLATFORM) $(call CACHE_FROM) --target test-stage .
 else
-	docker buildx build --platform $(PLATFORM_QUICK) --target test-stage .
+	docker buildx build --platform $(PLATFORM_QUICK) $(call CACHE_FROM,-dev) $(call CACHE_FROM) --target test-stage .
 endif
 
 docker-push-slim: test
@@ -112,6 +119,7 @@ endif
 	docker buildx build \
 		--platform $(PLATFORM) \
 		-f docker/Dockerfile.slim \
+		$(call CACHE_FROM,-slim) $(call CACHE_TO,-slim) \
 		-t redimp/otterwiki:$(VERSION)-slim \
 		-t redimp/otterwiki:$(VERSION_MAJOR)-slim \
 		-t redimp/otterwiki:$(VERSION_MAJOR_MINOR)-slim \
@@ -124,6 +132,7 @@ else
 	@echo ""
 	docker buildx build --platform $(PLATFORM_QUICK) \
 		-f docker/Dockerfile.slim \
+		$(call CACHE_FROM,-slim-dev) $(call CACHE_FROM,-slim) $(call CACHE_TO,-slim-dev) \
 		-t redimp/otterwiki:dev-$(BRANCH_TAG)-slim \
 		--build-arg GIT_TAG="$(shell git describe --long)_$(BRANCH)" \
 		--build-arg VERSION="$(VERSION)-dev-$(BRANCH_TAG)" \
@@ -141,6 +150,7 @@ ifneq ($(strip $(shell git status --porcelain)),)
 	$(error Error: Uncommitted changes in found)
 endif
 	docker buildx build --platform $(PLATFORM) \
+		$(call CACHE_FROM) $(call CACHE_TO) \
 		-t redimp/otterwiki:latest \
 		-t redimp/otterwiki:$(VERSION) \
 		-t redimp/otterwiki:$(VERSION_MAJOR) \
@@ -153,6 +163,7 @@ else
 	@echo "-- Building dev image"
 	@echo ""
 	docker buildx build --platform $(PLATFORM_QUICK) \
+		$(call CACHE_FROM,-dev) $(call CACHE_FROM) $(call CACHE_TO,-dev) \
 		-t redimp/otterwiki:dev-$(BRANCH_TAG) \
 		--build-arg GIT_TAG="$(shell git describe --long)_$(BRANCH)" \
 		--build-arg VERSION="$(VERSION)-dev-$(BRANCH_TAG)" \
