@@ -72,6 +72,9 @@ class GitStorage(object):
         # allow symlinks in the working tree that point outside the
         # repository, see _abspath()
         self.allow_external_symlinks = allow_external_symlinks
+        # the renamed pages and the HEAD they were read at, see
+        # get_renamed_filename()
+        self._renames = (None, {})
         if initialize:
             self.repo = git.Repo.init(self.path)
         self.repo = self._read_repo()
@@ -851,6 +854,77 @@ class GitStorage(object):
 
         except git.exc.GitCommandError as e:
             return current_filename
+
+    def _read_renames(self, revision):
+        """
+        Return a dict {former filename: latest filename} of all pages that
+        have been renamed in the history of revision.
+
+        Git has to walk all commits to find a single filename, too. All
+        renames are read at once, so that this is not necessary for every
+        page that is not found.
+        """
+        rawlog = self.repo.git.log(
+            "--reverse",
+            "-m",
+            "--first-parent",
+            "--find-renames",
+            # two empty files are not the same page
+            "--no-rename-empty",
+            "--diff-filter=ADR",
+            "--name-status",
+            "--format=",
+            "-z",
+            revision,
+            "--",
+            "*.md",
+        )
+        renames = {}
+        # the inverse of renames: {latest filename: {former filenames}}
+        former = {}
+        # either "A" or "D", filename or "R<similarity>", old filename, new
+        # filename
+        entries = iter([entry for entry in rawlog.split("\0") if entry])
+        for status in entries:
+            old = next(entries) if status.startswith("R") else None
+            new = next(entries)
+            if status == "D":
+                # a page that is added later with that name is another page
+                for filename in former.pop(new, set()):
+                    renames.pop(filename, None)
+                continue
+            # new is (again) the name of a page and not a former name
+            if new in renames:
+                former[renames.pop(new)].discard(new)
+            if old is None:
+                continue
+            # everything that has been renamed to old follows to new
+            filenames = former.pop(old, set()) | {old}
+            renames.update(dict.fromkeys(filenames, new))
+            former.setdefault(new, set()).update(filenames)
+        return renames
+
+    def get_renamed_filename(self, filename):
+        """
+        Return the latest filename of a page that has been renamed, or None
+        if the last thing that happened to filename was not a rename. There
+        might be no file with the latest filename, e.g. if it was deleted.
+
+        The renames are read from the git history, so they include changes
+        that have been pushed or pulled. They are kept until HEAD changes.
+        """
+        self._check_reload()
+        head = self.head_hexsha()
+        if head is None:
+            return None
+        revision, renames = self._renames
+        if revision != head:
+            try:
+                renames = self._read_renames(head)
+            except git.exc.GitCommandError:
+                return None
+            self._renames = (head, renames)
+        return renames.get(filename)
 
 
 storage = None

@@ -100,6 +100,7 @@ app.config.update(
     WTF_CSRF_ENABLED=True,
     WTF_CSRF_TIME_LIMIT=86400,
     NOT_FOUND_PAGE="",
+    REDIRECT_RENAMED_PAGES=False,
 )
 app.config.from_envvar("OTTERWIKI_SETTINGS", silent=True)
 
@@ -264,6 +265,7 @@ def update_app_config():
                 "GIT_REMOTE_PULL_URL_SECURE",
                 "HIDE_LOGO",
                 "OPEN_LINKS_IN_NEW_TAB",
+                "REDIRECT_RENAMED_PAGES",
                 "TREAT_UNDERSCORE_AS_SPACE_FOR_TITLES",
                 "TREAT_HYPHEN_AS_SPACE_FOR_TITLES",
             ] or item.name.upper().startswith("SIDEBAR_SHORTCUT_"):

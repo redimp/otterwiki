@@ -88,6 +88,16 @@
   </div>
 {##}
   <div class="form-group">
+    <div class="custom-checkbox">
+      <input {%if config.REDIRECT_RENAMED_PAGES %}checked{% endif %} type="checkbox" id="redirect_renamed_pages" name="redirect_renamed_pages" value="True">
+      <label for="redirect_renamed_pages">Redirect renamed pages.</label>
+    </div>
+    <div class="form-text">
+        Visitors who open the former name of a renamed page are redirected to the page. Otherwise the page is not found and can be created.
+    </div>
+  </div>
+{##}
+  <div class="form-group">
     <label for="site_icon">Site Icon (favicon)</label>
     <input name="site_icon" type="text" placeholder="/static/img/otter-favicon.png" class="form-control" id="site_icon" value="{{ config.SITE_ICON or "" }}">
     <div class="form-text">

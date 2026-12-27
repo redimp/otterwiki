@@ -24,7 +24,7 @@ from flask import (
     send_file,
     session,
 )
-from markupsafe import escape as html_escape
+from markupsafe import Markup, escape as html_escape
 from werkzeug.http import http_date
 from werkzeug.utils import secure_filename
 
@@ -43,6 +43,7 @@ from otterwiki.helper import (
     get_attachment_directoryname,
     get_breadcrumbs,
     get_filename,
+    get_filename_for_link,
     get_ftoc,
     get_pagename,
     get_pagename_for_title,
@@ -511,6 +512,49 @@ class Page:
             abort(response404)
         return True
 
+    def _redirect_if_renamed(self):
+        """
+        Return a redirect to the page this missing page was renamed to, or
+        None if there is no such page or REDIRECT_RENAMED_PAGES is disabled.
+        """
+        if (
+            not app.config["REDIRECT_RENAMED_PAGES"]
+            or self.exists
+            or self.revision is not None
+            or request.method not in ["GET", "HEAD"]
+            # the link back to the former name, see below
+            or request.args.get("redirect") == "no"
+        ):
+            return None
+        filename = storage.get_renamed_filename(self.filename)
+        if filename is None or not storage.exists(filename):
+            return None
+        pagepath = get_pagepath_for_url(filename)
+        # not every file has a URL, e.g. files with uppercase names can not be
+        # opened without RETAIN_PAGE_NAME_CASE
+        if get_filename_for_link(pagepath) != filename:
+            return None
+        # the path of a page named e.g. "a/view" opens the page "a"
+        target_path = unquote(url_for("view", path=pagepath))
+        if target_path == request.script_root + request.path:
+            return None
+
+        toast(
+            Markup(
+                'This page was renamed. You have been redirected from '
+                '<a href="{}" class="alert-link">{}</a>.'
+            ).format(
+                url_for("view", path=self.pagepath, redirect="no"),
+                self.pagename_full,
+            ),
+            "warning",
+        )
+        response = _redirect_to_page(pagepath, code=301)
+        # Browsers remember a 301 forever. Make them ask again, a new page
+        # might be created with the former name.
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
     def source(self, raw=False):
         # handle permissions
         if not has_permission("READ"):
@@ -570,6 +614,9 @@ class Page:
                 )
             return redirect(url_for("login", next=request.full_path))
         # handle case that page doesn't exists
+        renamed_redirect = self._redirect_if_renamed()
+        if renamed_redirect is not None:
+            return renamed_redirect
         self.exists_or_404()
 
         upsert_pagecrumbs(get_pagename(self.pagepath, full=True))
@@ -2326,10 +2373,7 @@ def get_internal_page_symlink_target(path):
     return target_pagepath
 
 
-def _redirect_internal_symlink_target(target_pagepath):
-    if target_pagepath is None:
-        return None
-
+def _redirect_to_page(target_pagepath, code=302):
     target_url = url_for("view", path=target_pagepath)
 
     if request.query_string:
@@ -2338,7 +2382,14 @@ def _redirect_internal_symlink_target(target_pagepath):
             request.query_string, safe="%!$&'()*+,/:;=?@"
         )
 
-    return redirect(target_url)
+    return redirect(target_url, code=code)
+
+
+def _redirect_internal_symlink_target(target_pagepath):
+    if target_pagepath is None:
+        return None
+
+    return _redirect_to_page(target_pagepath)
 
 
 def redirect_internal_page_symlink(path):
