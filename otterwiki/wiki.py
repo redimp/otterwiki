@@ -539,16 +539,17 @@ class Page:
         if target_path == request.script_root + request.path:
             return None
 
-        toast(
-            Markup(
-                'This page was renamed. You have been redirected from '
-                '<a href="{}" class="alert-link">{}</a>.'
-            ).format(
-                url_for("view", path=self.pagepath, redirect="no"),
-                self.pagename_full,
-            ),
-            "warning",
-        )
+        if request.method == "GET":
+            toast(
+                Markup(
+                    'This page was renamed. You have been redirected from '
+                    '<a href="{}" class="alert-link">{}</a>.'
+                ).format(
+                    url_for("view", path=self.pagepath, redirect="no"),
+                    self.pagename_full,
+                ),
+                "warning",
+            )
         response = _redirect_to_page(pagepath, code=301)
         # Browsers remember a 301 forever. Make them ask again, a new page
         # might be created with the former name.

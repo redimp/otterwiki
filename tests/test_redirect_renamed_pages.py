@@ -6,7 +6,10 @@ Tests for redirecting from the former name of a renamed page
 """
 
 import json
+import os
 import re
+import threading
+import time
 
 import git
 import pytest
@@ -29,6 +32,18 @@ def _store(storage, filename, content=None):
 
 def _rename(storage, old, new):
     storage.rename(old, new, author=AUTHOR)
+
+
+def _record_rename_sinces(storage, monkeypatch):
+    reads = []
+    original = storage._read_renames
+
+    def read_renames(*args, **kwargs):
+        reads.append(kwargs.get("since"))
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(storage, "_read_renames", read_renames)
+    return reads
 
 
 @pytest.fixture
@@ -175,6 +190,183 @@ def test_storage_rename_merged(storage, tmpdir, wiki_is_first_parent):
     assert storage.get_renamed_filename("x.md") == "y.md"
 
 
+def test_storage_rename_reload_once_with_concurrent_requests(
+    storage, monkeypatch
+):
+    _store(storage, "a.md")
+    _rename(storage, "a.md", "b.md")
+    original = storage._read_renames
+    calls = 0
+    calls_lock = threading.Lock()
+    errors = []
+    thread_count = 6
+    start = threading.Barrier(thread_count + 1)
+
+    def read_renames(*args, **kwargs):
+        nonlocal calls
+        with calls_lock:
+            calls += 1
+        # without a lock around the reload every request enters this read
+        time.sleep(0.05)
+        return original(*args, **kwargs)
+
+    def worker():
+        try:
+            start.wait()
+            storage.get_renamed_filename("never-existed.md")
+        except Exception as e:
+            errors.append(e)
+
+    monkeypatch.setattr(storage, "_read_renames", read_renames)
+    threads = [
+        threading.Thread(target=worker, daemon=True)
+        for _ in range(thread_count)
+    ]
+    for thread in threads:
+        thread.start()
+    start.wait()
+    for thread in threads:
+        thread.join(timeout=5)
+
+    assert not any(thread.is_alive() for thread in threads)
+    assert not errors
+    assert calls == 1
+
+
+def test_storage_rename_incremental_read(storage, monkeypatch):
+    _store(storage, "a.md")
+    assert storage.get_renamed_filename("never-existed.md") is None
+    old_head = storage.head_hexsha()
+    reads = _record_rename_sinces(storage, monkeypatch)
+
+    _rename(storage, "a.md", "b.md")
+    assert storage.get_renamed_filename("a.md") == "b.md"
+    assert reads == [old_head]
+    assert storage._renames[0] == storage.head_hexsha()
+
+
+def test_storage_rename_no_second_read_for_an_old_head(storage, monkeypatch):
+    _store(storage, "a.md")
+    old_head = storage.head_hexsha()
+    _rename(storage, "a.md", "b.md")
+    assert storage.get_renamed_filename("a.md") == "b.md"
+    reads = _record_rename_sinces(storage, monkeypatch)
+    # a request that looked up HEAD before the rename and was slow
+    original = storage.head_hexsha
+    heads = iter([old_head])
+    monkeypatch.setattr(
+        storage, "head_hexsha", lambda: next(heads, None) or original()
+    )
+    assert storage.get_renamed_filename("a.md") == "b.md"
+    assert reads == []
+
+
+def test_storage_rename_full_read_after_reset(storage, monkeypatch):
+    base = storage.head_hexsha()
+    _store(storage, "a.md")
+    _rename(storage, "a.md", "b.md")
+    assert storage.get_renamed_filename("a.md") == "b.md"
+    reads = _record_rename_sinces(storage, monkeypatch)
+
+    storage.repo.git.reset("--hard", base)
+    assert storage.get_renamed_filename("a.md") is None
+    assert reads == [None]
+
+
+def test_storage_rename_full_read_if_wiki_is_second_parent(
+    storage, tmpdir, monkeypatch
+):
+    _store(storage, "a.md")
+    _store(storage, "x.md")
+    clone = git.Repo.clone_from(storage.path, str(tmpdir.join("clone")))
+    author = git.Actor(*AUTHOR)
+    clone.git.mv("a.md", "b.md")
+    clone.index.commit("renamed in the clone", author=author)
+    clone.git.mv("b.md", "c.md")
+    clone.index.commit("renamed again", author=author)
+    _rename(storage, "x.md", "y.md")
+    assert storage.get_renamed_filename("x.md") == "y.md"
+    reads = _record_rename_sinces(storage, monkeypatch)
+
+    environment = {
+        "GIT_AUTHOR_NAME": AUTHOR[0],
+        "GIT_AUTHOR_EMAIL": AUTHOR[1],
+        "GIT_COMMITTER_NAME": AUTHOR[0],
+        "GIT_COMMITTER_EMAIL": AUTHOR[1],
+    }
+    clone.git.fetch(storage.path, "HEAD")
+    clone.git.merge("--no-ff", "--no-edit", "FETCH_HEAD", env=environment)
+    storage.repo.git.fetch(clone.working_dir, "HEAD")
+    storage.repo.git.reset("--hard", "FETCH_HEAD")
+
+    assert storage.get_renamed_filename("a.md") == "c.md"
+    assert storage.get_renamed_filename("x.md") == "y.md"
+    assert reads == [None]
+
+
+def test_storage_rename_state_survives_git_error(storage, monkeypatch):
+    _store(storage, "a.md")
+    _rename(storage, "a.md", "b.md")
+    assert storage.get_renamed_filename("a.md") == "b.md"
+    revision, renames, former = storage._renames
+    cached = (
+        revision,
+        dict(renames),
+        {filename: set(filenames) for filename, filenames in former.items()},
+    )
+    _store(storage, "new.md")
+
+    def fail_log(*args, **kwargs):
+        raise git.exc.GitCommandError("log", 1)
+
+    monkeypatch.setattr(type(storage.repo.git), "log", fail_log, raising=False)
+    assert storage.get_renamed_filename("a.md") is None
+    assert storage._renames == cached
+
+
+def test_storage_incremental_renames_match_full_read(storage):
+    def check_against_full_read():
+        assert storage.get_renamed_filename("missing.md") is None
+        head = storage.head_hexsha()
+        revision, renames, former = storage._renames
+        full_renames, full_former = storage._read_renames(head)
+        assert revision == head
+        assert renames == full_renames
+        assert former == full_former
+
+    def rename_with_edit(old, new):
+        storage.rename(old, new, author=AUTHOR, no_commit=True)
+        with open(os.path.join(storage.path, new), "a") as f:
+            f.write("edited together with the rename\n")
+        storage.repo.index.add([new])
+        storage.commit(
+            [new],
+            f"renamed {old} to {new} and edited it",
+            AUTHOR,
+            no_add=True,
+        )
+
+    _store(storage, "a.md")
+    check_against_full_read()
+    _rename(storage, "a.md", "b.md")
+    check_against_full_read()
+    # rename back
+    _rename(storage, "b.md", "a.md")
+    check_against_full_read()
+    # a rename chain
+    _rename(storage, "a.md", "b.md")
+    check_against_full_read()
+    _rename(storage, "b.md", "c.md")
+    check_against_full_read()
+    storage.delete("c.md", author=AUTHOR)
+    check_against_full_read()
+    # a new page uses a former name
+    _store(storage, "b.md")
+    check_against_full_read()
+    rename_with_edit("b.md", "d.md")
+    check_against_full_read()
+
+
 #
 # redirects
 #
@@ -267,6 +459,15 @@ def test_only_get_is_redirected(client, storage):
     _store(storage, "old.md")
     _rename(storage, "old.md", "new.md")
     assert client.post("/Old").status_code == 404
+
+
+def test_head_leaves_no_message_for_the_next_page_view(client, storage):
+    _store(storage, "old.md")
+    _rename(storage, "old.md", "new.md")
+    assert client.head("/Old").status_code == 301
+    rv = client.get("/New")
+    assert rv.status_code == 200
+    assert "You have been redirected from" not in rv.data.decode()
 
 
 def test_query_string_is_kept(client, storage):
