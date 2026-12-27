@@ -281,3 +281,45 @@ a.sample {
         html = str(data['preview_content'])
         assert cursormagicword not in html
         assert html.count(render.htmlcursor.strip()) == 1
+
+
+def test_preview_cursor_magicword_in_attribute(create_app, req_ctx):
+    from otterwiki.util import cursormagicword
+    from otterwiki.wiki import Page
+
+    p = Page("test")
+    # the cursor magic word in the content must not break out of an
+    # attribute that contains a "<"
+    content = (
+        '<p title="'
+        + cursormagicword
+        + '<img src=x onerror=alert(1)>">x</p>\nhello\n'
+    )
+    for cursor_line in range(3):
+        data = p.preview(content=content, cursor_line=cursor_line)
+        html = str(data['preview_content'])
+        soup = bs4.BeautifulSoup(html, "html.parser")
+        assert soup.find("img") is None
+        assert cursormagicword not in html
+        assert html.count(render.htmlcursor.strip()) == 1
+
+
+def test_preview_cursor_in_multiline_attribute(create_app, req_ctx):
+    from otterwiki.util import cursormagicword
+    from otterwiki.wiki import Page
+
+    p = Page("test")
+    # the cursor is placed after the last word of a line, which can be
+    # inside an attribute that spans multiple lines
+    content = (
+        'first\n<p title="x< c\n<img src=x onerror=alert(1)>">x</p>\n'
+        'hello\n'
+    )
+    for cursor_line in range(4):
+        data = p.preview(content=content, cursor_line=cursor_line)
+        html = str(data['preview_content'])
+        soup = bs4.BeautifulSoup(html, "html.parser")
+        assert soup.find("img") is None
+        assert soup.find("p", {"title": True})
+        assert cursormagicword not in html
+        assert html.count(render.htmlcursor.strip()) == 1

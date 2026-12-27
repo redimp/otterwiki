@@ -290,6 +290,55 @@ def has_unterminated_markup(html: str) -> bool:
     return parser.rawdata.startswith('<')
 
 
+class _CursorFinder(HTMLParser):
+    """
+    Find the first place where the word occurs in the html: either inside
+    a start tag or inside text. Occurrences in comments and in markup that
+    the parser can not complete are ignored.
+    """
+
+    def __init__(self, word):
+        super().__init__(convert_charrefs=False)
+        self.word = word
+        self.found = None
+
+    def _offset(self):
+        lineno, offset = self.getpos()
+        return self.line_starts[lineno - 1] + offset
+
+    def find(self, html):
+        self.line_starts = [0] + [
+            i + 1 for i, c in enumerate(html) if c == "\n"
+        ]
+        self.feed(html)
+        return self.found
+
+    def handle_starttag(self, tag, attrs):
+        text = self.get_starttag_text() or ""
+        if self.found is None and self.word in text:
+            self.found = ("tag", self._offset())
+
+    handle_startendtag = handle_starttag
+
+    def handle_data(self, data):
+        if self.found is None and self.word in data:
+            self.found = ("data", self._offset() + data.index(self.word))
+
+
+def place_cursor(html: str, word: str, cursor: str) -> str:
+    """
+    Replace the first word in a text node with the cursor html. If the
+    word is inside a tag, place the cursor in front of the tag. Remove
+    every other occurrence of the word.
+    """
+    found = _CursorFinder(word).find(html)
+    if found is None:
+        return html.replace(word, "")
+    kind, pos = found
+    end = pos + len(word) if kind == "data" else pos
+    return html[:pos].replace(word, "") + cursor + html[end:].replace(word, "")
+
+
 def clean_html(
     html: str, custom_tags: list = None, custom_attributes: dict = None
 ) -> str:
@@ -811,6 +860,8 @@ class OtterwikiRenderer:
 
         # add cursor position
         if cursor is not None:
+            # the cursor must be the only magic word in the text
+            text = text.replace(cursormagicword, "")
             text_arr = text.splitlines()
             try:
                 line = min(len(text_arr) - 1, int(cursor) + 1)
@@ -855,36 +906,11 @@ class OtterwikiRenderer:
         # generate the toc
         toc = self.md_renderer.toc_tree.copy()
         if cursor is not None and line > 0:
-            # replace the magic word with the cursor span
-
-            # we have to make sure that the cursormagicword is not placed inside an element
-            # which might break the html after replacing it with self.htmlcursor
-
-            # find the line with the magic word
-            lines = html.splitlines(True)
-            for i, line in enumerate(lines):
-                if cursormagicword in line:
-                    # the magic word can end up inside a tag, e.g. in the
-                    # href of an autolink. Remove it everywhere and place
-                    # the cursor in front of that tag. The line is not
-                    # re-serialized, since it may hold unbalanced tags.
-                    tag = re.compile(r"<[^<>]*" + cursormagicword + r"[^<>]*>")
-                    if tag.search(line):
-                        line = tag.sub(
-                            lambda m: self.htmlcursor + m.group(0),
-                            line,
-                            count=1,
-                        )
-                        line = line.replace(cursormagicword, "")
-                    else:
-                        line = line.replace(
-                            cursormagicword, self.htmlcursor, 1
-                        )
-                    lines[i] = line
-                    # dont check other lines, there is only one cursor.
-                    break
-
-            html = "".join(lines)
+            # replace the magic word with the cursor span. The magic word
+            # can end up inside a tag, e.g. in the href of an autolink or
+            # in an attribute of inline html. Then the cursor is placed
+            # in front of the tag.
+            html = place_cursor(html, cursormagicword, self.htmlcursor)
         elif cursor is not None:
             html = self.htmlcursor + html
 
