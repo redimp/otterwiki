@@ -50,7 +50,8 @@ a.anchor:hover {
     text-decoration: none;
     font-size: 40%;
     position: relative;
-    margin-inline-start: 1rem;
+    /* both sides: the gap must follow the text, not the page direction */
+    margin-inline: 1rem;
     bottom: 0.4rem;
     opacity: 0;
 }
@@ -596,7 +597,8 @@ mark {
   display: inline-block;
   width: 12px;
   height: 12px;
-  margin-inline-start: 4px;
+  /* both sides: the gap must follow the text, not the page direction */
+  margin-inline: 4px;
   background-color: currentColor;
   mask: url("data:image/svg+xml;utf8,\
   <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'><path d='M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/><polyline points='15 3 21 3 21 9'/><line x1='10' y1='14' x2='21' y2='3'/></svg>")

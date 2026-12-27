@@ -17,11 +17,12 @@
     text-align: start;
 }
 
-/* code is always left-to-right */
+/* code and the frontmatter (yaml) are always left-to-right */
 .page pre,
 .page code,
 .page .code,
-.page .highlight {
+.page .highlight,
+.page #frontmatter {
     direction: ltr;
     unicode-bidi: isolate;
 }
@@ -186,7 +187,7 @@
 
 /* Parent page title + toggle alignment */
 article.page > h1 + .custom-switch {
-    float: right;
+    float: inline-end;
     margin-top: -4.4rem;
     margin-bottom: 0;
 }
