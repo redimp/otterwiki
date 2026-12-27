@@ -1431,3 +1431,148 @@ def test_login_next_full_flow(app_with_user):
     # step 4: follow redirect to the original page
     rv = test_client.get(rv.headers["Location"])
     assert rv.status_code == 200
+
+
+def _add_user_for_reuse(email, password):
+    from datetime import datetime
+    from otterwiki.auth import SimpleAuth, generate_password_hash, db
+
+    user = SimpleAuth.User(  # pyright: ignore
+        name=f"Name {email}",
+        email=email,
+        password_hash=generate_password_hash(password, method="scrypt"),
+        first_seen=datetime.now(),
+        last_seen=datetime.now(),
+        is_approved=True,
+        email_confirmed=True,
+        allow_read=True,
+    )
+    db.session.add(user)
+    db.session.commit()
+    return user
+
+
+@pytest.mark.parametrize("remember", [False, True])
+def test_session_of_deleted_user_with_reused_id(app_with_user, remember):
+    from flask import g
+    from otterwiki.auth import db, delete_user
+
+    user_a = _add_user_for_reuse("a@example.org", "passwordA1234")
+    uid = user_a.id
+    client = app_with_user.test_client()
+    data = {"email": "a@example.org", "password": "passwordA1234"}
+    if remember:
+        data["remember"] = "1"
+    result = client.post("/-/login", data=data, follow_redirects=True)
+    assert "You logged in successfully." in result.data.decode()
+    # the admin deletes user a, a new user gets the same id
+    delete_user(user_a)
+    user_b = _add_user_for_reuse("b@example.org", "passwordB1234")
+    assert user_b.id == uid
+    # act like a new request: drop cached objects
+    db.session.remove()
+    g.pop("_login_user", None)
+    if remember:
+        # only the remember cookie is left
+        client.delete_cookie("session")
+    result = client.get("/-/settings")
+    assert result.status_code == 302
+    assert "/-/login" in result.headers["Location"]
+    # the password of b stays unchanged
+    g.pop("_login_user", None)
+    client.post(
+        "/-/settings",
+        data={
+            "password1": "takenover1234",
+            "password2": "takenover1234",
+        },
+    )
+    db.session.remove()
+    from otterwiki.auth import auth_manager
+
+    assert auth_manager.check_credentials("b@example.org", "passwordB1234")
+    assert not auth_manager.check_credentials("b@example.org", "takenover1234")
+
+
+def test_session_survives_without_user_change(app_with_user):
+    from flask import g
+    from otterwiki.auth import db
+
+    _add_user_for_reuse("a@example.org", "passwordA1234")
+    client = app_with_user.test_client()
+    result = client.post(
+        "/-/login",
+        data={"email": "a@example.org", "password": "passwordA1234"},
+        follow_redirects=True,
+    )
+    assert "You logged in successfully." in result.data.decode()
+    db.session.remove()
+    g.pop("_login_user", None)
+    result = client.get("/-/settings")
+    assert result.status_code == 200
+    assert "Name a@example.org" in result.data.decode()
+
+
+def _legacy_client(app, uid, remember):
+    from flask_login.utils import encode_cookie
+
+    client = app.test_client()
+    if remember:
+        client.set_cookie("remember_token", encode_cookie(str(uid)))
+    else:
+        with client.session_transaction() as sess:
+            sess["_user_id"] = str(uid)
+            sess["_fresh"] = True
+    return client
+
+
+@pytest.mark.parametrize("remember", [False, True])
+def test_legacy_session_is_accepted_and_replaced(app_with_user, remember):
+    from datetime import datetime, timedelta, UTC
+    from flask import g
+    from flask_login.utils import decode_cookie
+    from otterwiki.auth import db
+
+    user_a = _add_user_for_reuse("a@example.org", "passwordA1234")
+    uid = user_a.id
+    # the upgrade happens after user a was created
+    app_with_user.config["SESSION_TOKEN_SINCE"] = (
+        datetime.now(UTC) + timedelta(seconds=1)
+    ).isoformat()
+    client = _legacy_client(app_with_user, uid, remember)
+    db.session.remove()
+    g.pop("_login_user", None)
+    result = client.get("/-/settings")
+    assert result.status_code == 200
+    assert "Name a@example.org" in result.data.decode()
+    # the old cookie was replaced by one with a session token
+    with client.session_transaction() as sess:
+        assert sess["_user_id"].startswith(f"{uid}:")
+    if remember:
+        cookie = client.get_cookie("remember_token")
+        assert cookie is not None
+        assert decode_cookie(cookie.value).startswith(f"{uid}:")
+
+
+@pytest.mark.parametrize("remember", [False, True])
+def test_legacy_session_of_deleted_user_with_reused_id(
+    app_with_user, remember
+):
+    from datetime import datetime, UTC
+    from flask import g
+    from otterwiki.auth import db, delete_user
+
+    user_a = _add_user_for_reuse("a@example.org", "passwordA1234")
+    uid = user_a.id
+    # the upgrade happens, then the admin deletes user a
+    app_with_user.config["SESSION_TOKEN_SINCE"] = datetime.now(UTC).isoformat()
+    delete_user(user_a)
+    user_b = _add_user_for_reuse("b@example.org", "passwordB1234")
+    assert user_b.id == uid
+    # user a still has a cookie from before the upgrade
+    client = _legacy_client(app_with_user, uid, remember)
+    db.session.remove()
+    g.pop("_login_user", None)
+    result = client.get("/-/settings")
+    assert result.status_code == 302
+    assert "/-/login" in result.headers["Location"]

@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # vim: set et ts=8 sts=4 sw=4 ai:
 
+import hashlib
 import hmac
 import re
 from datetime import datetime
@@ -61,10 +62,55 @@ def check_password_hash_backport(pwhash, password):
 
 class SimpleAuth:
     class User(UserMixin, UserModel):
-        pass
+        def get_id(self):
+            # bind the session to the account, not only to the id,
+            # since the database may give a deleted id to a new user
+            return f"{self.id}:{SimpleAuth.session_token(self)}"
+
+    @staticmethod
+    def session_token(user):
+        email = (user.email or "").encode("utf-8")
+        return hashlib.sha256(email).hexdigest()[:16]
 
     def user_loader(self, id):
-        return self.User.query.filter_by(id=int(id)).first()
+        uid, sep, token = str(id).partition(":")
+        if not uid.isdigit():
+            return None
+        user = self.User.query.filter_by(id=int(uid)).first()
+        if user is None:
+            return None
+        if sep:
+            if not hmac.compare_digest(self.session_token(user), token):
+                return None
+            return user
+        # a cookie from before the session token: accept it only for an
+        # account that existed back then, and replace it with a new one
+        if not self.created_before_session_token(user):
+            return None
+        session["_user_id"] = user.get_id()
+        remember_cookie = app.config.get(
+            "REMEMBER_COOKIE_NAME", "remember_token"
+        )
+        if "_remember" not in session and remember_cookie in request.cookies:
+            session["_remember"] = "set"
+        return user
+
+    @staticmethod
+    def created_before_session_token(user):
+        try:
+            since = datetime.fromisoformat(
+                app.config.get("SESSION_TOKEN_SINCE", "")
+            )
+        except (TypeError, ValueError):
+            return False
+        if user.first_seen is None:
+            return True
+        first_seen = user.first_seen
+        if first_seen.tzinfo is None:
+            first_seen = first_seen.astimezone()
+        if since.tzinfo is None:
+            since = since.astimezone()
+        return first_seen < since
 
     def get_all_user(self):
         return self.User.query.order_by(self.User.email).all()
