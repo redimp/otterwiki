@@ -881,8 +881,10 @@ class mistunePluginFrontmatter:
 
     def render_html_frontmatter(self, text):
         text = text.strip()
+        # with its own dir, the frontmatter is skipped when the browser
+        # detects the direction of the page (dir="auto")
         return f'''
-        <details class="collapse-panel" id="frontmatter">
+        <details class="collapse-panel" dir="ltr" id="frontmatter">
             <summary class="collapse-header">Properties</summary>
             <div class="collapse-content">
                 <pre>{mistune.escape(text)}</pre>
@@ -938,7 +940,10 @@ class mistunePluginFrontmatterTitle:
             h1_element = f'<h1>{mistune.escape(title)}</h1>'
 
             # Insert after frontmatter if present
-            if '<details class="collapse-panel" id="frontmatter">' in result:
+            if (
+                '<details class="collapse-panel" dir="ltr" id="frontmatter">'
+                in result
+            ):
                 result = result.replace(
                     '</details>', '</details>\n' + h1_element, 1
                 )
