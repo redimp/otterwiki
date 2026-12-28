@@ -327,7 +327,7 @@ def test_preview_cursor_in_multiline_attribute(create_app, req_ctx):
 
 def test_text_direction(test_client):
     # the browser detects the direction of the content, see #364
-    content = "# דף\n\nصفحة\n"
+    content = "---\ntags: rtl\n---\n# דף\n\nصفحة\n"
     rv = test_client.post("/Rtl/preview", data={"content": content})
     assert rv.status_code == 200
     soup = bs4.BeautifulSoup(rv.get_json()["preview_content"], "html.parser")
@@ -344,3 +344,6 @@ def test_text_direction(test_client):
         "article", class_="page"
     )
     assert page and page["dir"] == "auto"
+    # with its own dir, the frontmatter is not used for the detection
+    frontmatter = page.find(id="frontmatter")
+    assert frontmatter and frontmatter["dir"] == "ltr"

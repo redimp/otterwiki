@@ -26,6 +26,7 @@
     direction: ltr;
     unicode-bidi: isolate;
 }
+.page:dir(rtl) :is(pre, .highlight, #frontmatter) { text-align: left; }
 
 .page h1, .page h2, .page h3,
 .page h4, .page h5, .page h6 {

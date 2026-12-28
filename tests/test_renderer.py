@@ -1443,7 +1443,10 @@ def test_frontmatter_only_does_not_add_empty_paragraph():
         "---\ntitle: Title from frontmatter\n---  \n",
     ]:
         html, _, _ = render.markdown(md)
-        assert '<details class="collapse-panel" id="frontmatter">' in html
+        assert (
+            '<details class="collapse-panel" dir="ltr" id="frontmatter">'
+            in html
+        )
         assert "<h1>Title from frontmatter</h1>" in html
         assert "<p></p>" not in html
 
