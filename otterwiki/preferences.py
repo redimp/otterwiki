@@ -182,6 +182,7 @@ def handle_sidebar_preferences(form):
     for checkbox in [
         "sidebar_menutree_ignore_case",
         "page_index_natural_sort",
+        "page_index_sort_by_page_name",
     ]:
         _update_preference(checkbox.upper(), form.get(checkbox, "False"))
     # commit changes to the database

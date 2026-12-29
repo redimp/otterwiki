@@ -78,3 +78,41 @@ def test_pageindex_natural_sort(create_app, req_ctx):
         ]
     finally:
         create_app.config["PAGE_INDEX_NATURAL_SORT"] = False
+
+
+def test_pageindex_sort_by_page_name(create_app, req_ctx):
+    """Pages are listed by their own name, and a shared name keeps its folder."""
+    from otterwiki.pageindex import PageIndex
+
+    storage = create_app.storage
+    for path, title in [
+        ("Tools/git.md", "Git"),
+        ("Notes/git.md", "Git"),
+        ("Zebra.md", "Zebra"),
+        ("apple.md", "Apple"),
+    ]:
+        storage.store(
+            path,
+            f"# {title}\n\nContent.",
+            author=("Test", "test@example.org"),
+        )
+
+    create_app.config["PAGE_INDEX_SORT_BY_PAGE_NAME"] = False
+    by_path = [title for title, _, _ in PageIndex().pages()]
+    assert "Tools" in by_path
+    assert "Git (Tools)" not in by_path
+
+    create_app.config["PAGE_INDEX_SORT_BY_PAGE_NAME"] = True
+    try:
+        titles = [title for title, _, _ in PageIndex().pages()]
+    finally:
+        create_app.config["PAGE_INDEX_SORT_BY_PAGE_NAME"] = False
+
+    added = [
+        title
+        for title in titles
+        if title in ("Apple", "Zebra") or title.startswith("Git")
+    ]
+    assert added == ["Apple", "Git (Notes)", "Git (Tools)", "Zebra"]
+    assert "Tools" not in titles
+    assert "Notes" not in titles

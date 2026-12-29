@@ -416,6 +416,26 @@ def test_sidebar_preferences(app_with_user, admin_client):
         follow_redirects=True,
     )
     assert app_with_user.config['PAGE_INDEX_NATURAL_SORT'] is False
+    assert app_with_user.config['PAGE_INDEX_SORT_BY_PAGE_NAME'] is False
+    # sort the page index by page name, which does not change the sidebar
+    rv = admin_client.post(
+        "/-/admin/sidebar_preferences",
+        data={
+            "sidebar_menutree_mode": "SORTED",
+            "page_index_sort_by_page_name": "True",
+        },
+        follow_redirects=True,
+    )
+    assert app_with_user.config['PAGE_INDEX_SORT_BY_PAGE_NAME'] is True
+    assert app_with_user.config['SIDEBAR_MENUTREE_MODE'] == "SORTED"
+    rv = admin_client.post(
+        "/-/admin/sidebar_preferences",
+        data={
+            "sidebar_menutree_mode": "SORTED",
+        },
+        follow_redirects=True,
+    )
+    assert app_with_user.config['PAGE_INDEX_SORT_BY_PAGE_NAME'] is False
 
 
 def test_user_edit(app_with_user, admin_client):
