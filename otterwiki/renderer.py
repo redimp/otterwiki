@@ -278,16 +278,17 @@ def is_dangerous_style(value: str) -> bool:
     return False
 
 
-def has_unterminated_markup(html: str) -> bool:
+def has_unparsed_markup(html: str) -> bool:
     """
-    Check if html ends in a tag, comment or declaration without its closing
-    ">". html.parser drops such a construct, so the allowlist never sees it,
-    but the browser completes it with the markup that follows the block.
+    Check if html.parser leaves markup in html unparsed, e.g. a tag, comment
+    or declaration without its closing ">", or any markup after a "&#" that
+    is no character reference. html.parser turns such markup into text, so
+    the allowlist never sees it, but the browser parses it as markup.
     """
     parser = HTMLParser(convert_charrefs=False)
     parser.feed(html)
-    # feed() keeps incomplete constructs in rawdata until close()
-    return parser.rawdata.startswith('<')
+    # feed() keeps what it could not parse in rawdata until close()
+    return '<' in parser.rawdata
 
 
 class _CursorFinder(HTMLParser):
@@ -405,7 +406,7 @@ def clean_html(
                 ALLOWED_ATTRIBUTES[tag_name] = attrs
 
     soup = BeautifulSoup(html, 'html.parser')
-    _escape = has_unterminated_markup(html)
+    _escape = has_unparsed_markup(html)
 
     # html is returned verbatim, so constructs where html.parser and the
     # browser may disagree must not pass: cdata, doctype, declarations and

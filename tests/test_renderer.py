@@ -2167,3 +2167,37 @@ def test_clean_html_unterminated_tag():
     assert clean_html('<div>AT&T') == '<div>AT&T'
     assert clean_html('<div>a &amp') == '<div>a &amp'
     assert clean_html('<span>') == '<span>'
+
+
+def test_markdown_charref_before_tag_no_xss():
+    """
+    A "&#" that is no character reference makes html.parser stop, the tags
+    behind it must not pass unchecked, the browser parses them as tags.
+    """
+    for md in [
+        '<div>\n&#\n<img src=x onerror="alert(1)">\n\nfoo;\n',
+        '<div>\n&#\n<img src=x onerror="alert(1)" \n\nfoo;\n',
+        '<div>&#<img src=x onerror="alert(1)"></div>\n\nfoo;\n',
+        '<div>\n&#\n<img src=x onerror="alert(1)" \n;\n\nfoo;\n',
+        '<div>\n&#x\n<img src=x onerror="alert(1)">\n\nfoo;\n',
+        '<div>\n&# <img src=x onerror="alert(1)">\n\nfoo;\n',
+    ]:
+        html, _, _ = render.markdown(md)
+        assert not _find_injections(html), (md, html)
+
+
+def test_clean_html_charref_before_tag():
+    for block in [
+        '<div>\n&#\n<img src=x onerror="alert(1)">\n',
+        '<div>\n&#\n<img src=x onerror="alert(1)" \n',
+        '<div>&#<img src=x onerror="alert(1)"></div>',
+        '<div>\n&#\n<img src=x onerror="alert(1)" \n;\n',
+    ]:
+        assert clean_html(block).startswith("&lt;div&gt;"), block
+    # valid character references are left alone
+    assert clean_html('<div>&#38; <b>x</b></div>') == (
+        '<div>&#38; <b>x</b></div>'
+    )
+    assert clean_html('<div>&#x26; <b>x</b></div>') == (
+        '<div>&#x26; <b>x</b></div>'
+    )
