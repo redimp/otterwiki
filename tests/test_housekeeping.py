@@ -832,6 +832,30 @@ Link to [[Parent Sub/Child Sub]] and [[Parent Sub/Missing Sub]].
         assert "Missing Inline Page" in html
         assert "Second Missing Page" in html
 
+    def test_housekeeping_broken_wikilinks_no_backtracking(
+        self, app_with_user, admin_client
+    ):
+        """Test that an unclosed wikilink does not stall the scan."""
+        import time
+        from otterwiki.server import storage
+        from otterwiki.helper import get_filename
+
+        storage.store(
+            get_filename("Page Backtracking"),
+            "[[#" * 600 + "a\n",
+            message="Create page",
+            author=("Test User", "mail@example.org"),
+        )
+
+        t_start = time.perf_counter()
+        rv = admin_client.post(
+            "/-/housekeeping",
+            data={"task": "brokenwikilinks"},
+            follow_redirects=True,
+        )
+        assert rv.status_code == 200
+        assert time.perf_counter() - t_start < 1
+
 
 class TestHousekeepingSecurityCheck:
     """Tests for the security check functionality."""

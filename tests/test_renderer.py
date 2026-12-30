@@ -3,6 +3,7 @@
 
 import html as html_module
 import re
+import time
 
 import pytest
 from bs4 import BeautifulSoup
@@ -222,6 +223,22 @@ def test_wiki_link_anchor2():
         '<a href="/Link%20with%20title%20and#some-heading">Link with title and#Some Heading</a>'
         in html
     )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[[#" * 500 + "a",
+        "[[" + "#" * 20000,
+        "[[a#|" * 500,
+    ],
+    ids=["repeated-open-hash", "open-hashes", "repeated-hash-pipe"],
+)
+def test_wiki_link_no_backtracking(text):
+    # the wikilink regex must not backtrack on unclosed links
+    t_start = time.perf_counter()
+    render.markdown(text)
+    assert time.perf_counter() - t_start < 1
 
 
 def test_wiki_link_subspace():

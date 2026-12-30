@@ -15,6 +15,7 @@ from timeit import default_timer as timer
 from otterwiki.gitstorage import StorageError, StorageNotFound
 from otterwiki.server import app, db, storage
 from otterwiki.models import Drafts
+from otterwiki.renderer_plugins import mistunePluginWikiLink
 from otterwiki.auth import has_permission, get_author
 
 from otterwiki.helper import (
@@ -212,9 +213,7 @@ def handle_housekeeping_brokenwikilinks(form):
         abort(403)
 
     # WikiLink pattern: [[Page Name]] or [[Page Name|Display Text]]
-    WIKI_LINK_PATTERN = re.compile(
-        r"\[\[(([^|\]]+)(?:#[^\]]*)?(?:(\|)([^\]]+))?)\]\]"
-    )
+    WIKI_LINK_PATTERN = mistunePluginWikiLink.WIKI_LINK_RE
     WIKILINK_STYLE = app.config.get("WIKILINK_STYLE", "")
 
     t_start = timer()

@@ -734,14 +734,17 @@ class mistunePluginWikiLink:
 
     PIPE_REPLACEMENT = "\ufeff"
 
-    WIKI_LINK = r"\[\[(([^|\]]+)(?:#[^\]]*)?(?:(\|)([^\]]+))?)\]\]"
+    # The parts of a link exclude [ and ], so a match attempt ends at the
+    # next [ and the regex runs in linear time. A fragment (#) is part of
+    # the link, do not add an overlapping (?:#...) group here.
+    WIKI_LINK = r"\[\[(([^|\[\]]+)(?:(\|)([^\[\]]+))?)\]\]"
     WIKI_LINK_RE = re.compile(WIKI_LINK)
     WIKI_LINK_MOD = (
         r"\[\[(([^"
         + PIPE_REPLACEMENT
-        + r"\]]+)(?:#[^\]]*)?(?:("
+        + r"\[\]]+)(?:("
         + PIPE_REPLACEMENT
-        + r")([^\]]+))?)\]\]"
+        + r")([^\[\]]+))?)\]\]"
     )
     WIKI_LINK_MOD_RE = re.compile(WIKI_LINK_MOD)
 
