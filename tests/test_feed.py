@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # vim: set et ts=8 sts=4 sw=4 ai:
 
+import pytest
 from xml.etree.ElementTree import fromstring
 
 
@@ -75,31 +76,37 @@ def test_feed_atom_self_link(test_client):
     assert 'feed.atom' in xml
 
 
-def test_feed_atom_relative_site_logo(create_app, test_client):
-    create_app.config['SITE_LOGO'] = '/static/img/custom-logo.png'
+SITE_LOGO_CASES = [
+    (
+        '/static/img/custom-logo.png',
+        'http://localhost/static/img/custom-logo.png',
+    ),
+    ('static/logo.png', 'http://localhost/static/logo.png'),
+    ('https://example.com/logo.png', 'https://example.com/logo.png'),
+    ('//cdn.example.com/logo.png', 'http://cdn.example.com/logo.png'),
+    (None, 'http://localhost/static/img/otterhead.png'),
+    ('', 'http://localhost/static/img/otterhead.png'),
+    ('   ', 'http://localhost/static/img/otterhead.png'),
+]
+
+
+@pytest.mark.parametrize('site_logo,expected', SITE_LOGO_CASES)
+def test_feed_atom_site_logo(create_app, test_client, site_logo, expected):
+    create_app.config['SITE_LOGO'] = site_logo
     response = test_client.get('/-/changelog/feed.atom')
     assert response.status_code == 200
     root = fromstring(response.data)
     logo = root.find('{http://www.w3.org/2005/Atom}logo')
     assert logo is not None
-    assert logo.text == 'http://localhost/static/img/custom-logo.png'
+    assert logo.text == expected
 
 
-def test_feed_atom_absolute_site_logo(create_app, test_client):
-    create_app.config['SITE_LOGO'] = 'https://example.com/logo.png'
-    response = test_client.get('/-/changelog/feed.atom')
+@pytest.mark.parametrize('site_logo,expected', SITE_LOGO_CASES)
+def test_feed_rss_site_logo(create_app, test_client, site_logo, expected):
+    create_app.config['SITE_LOGO'] = site_logo
+    response = test_client.get('/-/changelog/feed.rss')
     assert response.status_code == 200
     root = fromstring(response.data)
-    logo = root.find('{http://www.w3.org/2005/Atom}logo')
+    logo = root.find('./channel/image/url')
     assert logo is not None
-    assert logo.text == 'https://example.com/logo.png'
-
-
-def test_feed_atom_default_site_logo(create_app, test_client):
-    create_app.config['SITE_LOGO'] = None
-    response = test_client.get('/-/changelog/feed.atom')
-    assert response.status_code == 200
-    root = fromstring(response.data)
-    logo = root.find('{http://www.w3.org/2005/Atom}logo')
-    assert logo is not None
-    assert logo.text == 'http://localhost/static/img/otterhead.png'
+    assert logo.text == expected

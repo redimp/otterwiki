@@ -9,7 +9,7 @@ from io import BytesIO
 from time import strftime
 from timeit import default_timer as timer
 from typing import List, cast
-from urllib.parse import quote_from_bytes, unquote
+from urllib.parse import quote_from_bytes, unquote, urljoin
 import textwrap
 
 import PIL.Image
@@ -294,15 +294,14 @@ class Changelog:
             app.config["SITE_DESCRIPTION"] or "All recent changes to the wiki"
         )
         # Logo
-        if app.config["SITE_LOGO"] and app.config["SITE_LOGO"].startswith("/"):
+        site_logo = app.config["SITE_LOGO"]
+        if not empty(site_logo):
             fg.logo(
-                url_for("index", _external=True).rstrip("/")
-                + app.config["SITE_LOGO"]
+                urljoin(
+                    url_for("index", _external=True),
+                    site_logo.strip(),
+                )
             )
-        elif app.config["SITE_LOGO"] and app.config[
-            "SITE_LOGO"
-        ].lower().startswith(("http:/", "https:/")):
-            fg.logo(app.config["SITE_LOGO"])
         else:
             fg.logo(
                 url_for("static", filename="img/otterhead.png", _external=True)
