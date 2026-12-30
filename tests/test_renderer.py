@@ -712,6 +712,23 @@ And last an onclick example:
     assert "</video>" in html
 
 
+def test_copy_to_clipboard_button():
+    # plain and highlighted code blocks
+    for md in ["```\nx = 1\n```\n", "```python\nx = 1\n```\n"]:
+        html, _, _ = render.markdown(md)
+        button = BeautifulSoup(html, "html.parser").select_one(
+            'button.copy-to-clipboard'
+        )
+        assert button is not None, html
+        assert button['aria-label'] == "Copy to clipboard"
+        icon = button.select_one('i')
+        assert icon is not None
+        assert icon.attrs == {
+            'class': ['fa', 'fa-copy'],
+            'aria-hidden': 'true',
+        }
+
+
 def test_strikethrough():
     md = """
 ~~strike1~~
