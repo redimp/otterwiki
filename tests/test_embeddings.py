@@ -714,9 +714,10 @@ No table here, just text.
     assert "simpleDatatables.DataTable" not in js
 
 
-def test_datatable_csv_basic(create_app):
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+def test_datatable_csv_basic(create_app, newline):
     author = ("Test Author", "test@example.com")
-    csv_content = "Name;Score\nAlice;42\nBob;7\n"
+    csv_content = newline.join(["Name;Score", "Alice;42", "Bob;7", ""])
     create_app.storage.store(
         "csvpage.md",
         content="# CSV Test\n{{datatable\n|src=data.csv\n}}\n",
