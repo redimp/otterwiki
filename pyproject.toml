@@ -90,10 +90,12 @@ legacy_tox_ini = """
 envlist = py3{11,12,13,14}
 isolated_build = True
 [testenv]
-deps = pytest
+deps =
+    pytest
+    pytest-xdist
 changedir = tests
 commands =
-    pytest {posargs}
+    pytest -n auto {posargs}
 """
 
 [tool.pytest.ini_options]
