@@ -1793,3 +1793,36 @@ def test_search_highlights_text_with_html_special_characters(test_client):
     # a search for the name of an entity doesn't match the entity
     html = test_client.post("/-/search", data={"query": "amp"}).data.decode()
     assert 'class="text-match"' not in html
+
+
+def test_save_page_too_deep(test_client):
+    # a page at the maximum depth is saved and the page tree renders
+    path = "/".join(["x"] * 32)
+    save_shortcut(test_client, path, "# Deep\n", "deep page")
+    assert test_client.get("/{}".format(path)).status_code == 200
+    # a deeper page is rejected
+    path = "/".join(["y"] * 350)
+    rv = test_client.post(
+        "/{}/save".format(path),
+        data={"content": "# Deep\n", "commit": "deep", "revision": ""},
+    )
+    assert rv.status_code == 400
+    storage_path = test_client.application.storage.path
+    assert not os.path.exists(os.path.join(storage_path, "y"))
+    for url in ["/", "/Home", "/-/index", "/-/changelog", "/-/create"]:
+        assert test_client.get(url).status_code == 200
+
+
+def test_rename_page_too_deep(test_client):
+    save_shortcut(test_client, "RenameDeep", "# Rename\n", "initial")
+    new_pagename = "/".join(["y"] * 350)
+    rv = test_client.post(
+        "/RenameDeep/rename",
+        data={"new_pagename": new_pagename, "message": ""},
+        follow_redirects=True,
+    )
+    assert rv.status_code == 200
+    assert "The page path is too deep." in rv.data.decode()
+    assert test_client.get("/RenameDeep").status_code == 200
+    for url in ["/", "/-/index"]:
+        assert test_client.get(url).status_code == 200

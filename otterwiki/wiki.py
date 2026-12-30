@@ -74,6 +74,7 @@ from otterwiki.util import (
     get_pagepath,
     guess_mimetype,
     join_path,
+    pagepath_too_deep,
     patchset2filedict,
     sanitize_filename,
     sanitize_pagename,
@@ -932,6 +933,9 @@ class Page:
         if not has_permission("WRITE"):
             abort(403)
 
+        if pagepath_too_deep(self.pagepath):
+            abort(400, description="The page path is too deep.")
+
         # the page has been changed since the editor was opened (an empty
         # revision means the page did not exist), keep the content as draft
         # and let the user decide
@@ -1347,6 +1351,8 @@ class Page:
         elif sanitize_pagename(new_pagename) != new_pagename:
             toast("Please check the pagename ...", "warning")
             new_pagename = sanitize_pagename(new_pagename)
+        elif pagepath_too_deep(new_pagename):
+            toast("The page path is too deep.", "error")
         elif get_pagename(new_pagename, full=True) == self.pagepath:
             toast("New and old name are the same.", "error")
         elif Page(new_pagename).exists:
@@ -1520,6 +1526,12 @@ class Page:
                 fn = sanitize_filename(upload.filename) or secure_filename(
                     upload.filename
                 )
+            # a markdown attachment is a page one level below this page
+            if fn.endswith(".md") and pagepath_too_deep(
+                join_path([self.pagepath, fn])
+            ):
+                toast("The page path is too deep.", "error")
+                continue
             attachment = Attachment(self.pagepath, fn)
             # reject a path resolving into .git, e.g. via a symlinked
             # attachment directory pushed via git

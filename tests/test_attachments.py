@@ -590,3 +590,25 @@ def test_rename_attachment_to_git(create_app):
     attachment_dir = os.path.join(create_app.storage.path, "nestedgit")
     assert not os.path.exists(os.path.join(attachment_dir, ".git"))
     assert os.path.exists(os.path.join(attachment_dir, "test.txt"))
+
+
+def test_upload_markdown_attachment_too_deep(test_client):
+    # a markdown attachment is a page one level below the page
+    pagepath = "/".join(["y"] * 32)
+    test_client.post(
+        "/{}/save".format(pagepath),
+        data={"content": "# Deep\n", "commit": "deep"},
+    )
+    data = {"file": (BytesIO(b"# Deep\n"), "deep.md")}
+    response = test_client.post(
+        "/{}/attachments".format(pagepath),
+        content_type="multipart/form-data",
+        data=data,
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "The page path is too deep." in response.data.decode()
+    storage_path = test_client._app.storage.path
+    assert not pathlib.Path(storage_path, pagepath, "deep.md").exists()
+    for url in ["/", "/-/index"]:
+        assert test_client.get(url).status_code == 200

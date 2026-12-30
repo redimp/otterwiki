@@ -133,6 +133,15 @@ def sanitize_pagename(
     return value
 
 
+# the maximum number of components of a page path. Deeper pages exhaust the
+# recursion limit when the page index and the sidebar render the page tree.
+MAX_PAGEPATH_DEPTH = 32
+
+
+def pagepath_too_deep(pagepath):
+    return len([p for p in str(pagepath).split("/") if p]) > MAX_PAGEPATH_DEPTH
+
+
 def sanitize_dotted_pagepath(value):
     """Sanitize a pagepath that ends with .md, but keep the dots.
 
