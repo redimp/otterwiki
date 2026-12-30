@@ -2238,3 +2238,21 @@ def test_clean_html_charref_before_tag():
     assert clean_html('<div>&#x26; <b>x</b></div>') == (
         '<div>&#x26; <b>x</b></div>'
     )
+
+
+@pytest.mark.parametrize(
+    "md",
+    [
+        ":::a\n" * 400,
+        ">!" * 400 + " x\n",
+        ">|" * 400 + " x\n",
+        "".join(">" * (i + 1) + " [!NOTE]\n" for i in range(400)),
+        "{{Video " * 400 + "x" + "}}" * 400 + "\n",
+        ":::a\n>!>|" * 400 + "\n",
+    ],
+    ids=["fancy", "spoiler", "fold", "alert", "embedding", "mixed"],
+)
+def test_nested_blocks_no_recursion_error(md):
+    """Deeply nested blocks must not raise a RecursionError."""
+    html, _, _ = render.markdown(md)
+    assert html

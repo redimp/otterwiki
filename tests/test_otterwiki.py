@@ -1826,3 +1826,9 @@ def test_rename_page_too_deep(test_client):
     assert test_client.get("/RenameDeep").status_code == 200
     for url in ["/", "/-/index"]:
         assert test_client.get(url).status_code == 200
+
+
+def test_deeply_nested_page(test_client):
+    save_shortcut(test_client, "Nested", ":::a\n" * 400, "nested")
+    for url in ["/Nested", "/-/index", "/Home?edit", "/Nested/edit"]:
+        assert test_client.get(url).status_code == 200

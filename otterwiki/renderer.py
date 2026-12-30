@@ -665,6 +665,28 @@ class OtterwikiBlockParser(mistune.BlockParser):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
+    # block rules that parse their content as nested blocks
+    NESTING_RULES = (
+        'block_quote',
+        'list',
+        'fancy_block',
+        'spoiler_block',
+        'fold_block',
+        'alert_block',
+        'embedding_block',
+    )
+
+    def parse(self, state, rules=None):
+        # At the nesting limit, remove the rules that nest blocks, so that
+        # nested blocks cannot recurse without a limit (RecursionError).
+        if state.depth() >= self.max_nested_level:
+            rules = [
+                r
+                for r in (self.rules if rules is None else rules)
+                if r not in self.NESTING_RULES
+            ]
+        return super().parse(state, rules)
+
     # Pattern to detect fold syntax (>|) in the first line of a blockquote
     _FOLD_DETECT = re.compile(r'\|')
 
