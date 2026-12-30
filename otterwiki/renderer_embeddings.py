@@ -3,7 +3,6 @@
 
 import csv
 import fnmatch
-import io
 import re
 import threading
 import urllib.parse
@@ -264,15 +263,12 @@ Options specific to CSV:
             with open(
                 attachment.abspath, 'r', encoding='utf-8-sig', newline=''
             ) as f:
-                content = f.read()
+                rows = list(
+                    csv.reader(f, delimiter=delimiter, quotechar=quotechar)
+                )
         except OSError:
             # the exception text contains the absolute path
             raise ValueError(f'csv attachment "{src}" can not be read.')
-
-        reader = csv.reader(
-            io.StringIO(content), delimiter=delimiter, quotechar=quotechar
-        )
-        rows = list(reader)
 
         if not rows:
             return '<table></table>'
