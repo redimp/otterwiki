@@ -4,6 +4,7 @@
 import os
 import pathlib
 import re
+import threading
 from datetime import datetime
 from typing import List, cast
 
@@ -72,6 +73,10 @@ class GitStorage(object):
         # allow symlinks in the working tree that point outside the
         # repository, see _abspath()
         self.allow_external_symlinks = allow_external_symlinks
+        # the renamed pages, their former names and the HEAD they were read
+        # at, see get_renamed_filename()
+        self._renames = (None, {}, {})
+        self._renames_lock = threading.Lock()
         if initialize:
             self.repo = git.Repo.init(self.path)
         self.repo = self._read_repo()
@@ -164,9 +169,10 @@ class GitStorage(object):
         Return the commit id of HEAD, or None if the repository has no
         commits yet.
         """
-        if not self.repo.head.is_valid():
+        try:
+            return self.repo.git.rev_parse("--verify", "HEAD").strip()
+        except git.exc.GitCommandError:
             return None
-        return self.repo.head.commit.hexsha
 
     def notify_repository_changed_from_external(self, since=LAST_COMMIT):
         """
@@ -851,6 +857,122 @@ class GitStorage(object):
 
         except git.exc.GitCommandError as e:
             return current_filename
+
+    def _is_first_parent_ancestor(self, old_revision, revision):
+        """
+        Return True if old_revision is on the first-parent chain of revision.
+        """
+        try:
+            commits = self.repo.git.rev_list(
+                "--first-parent",
+                "--parents",
+                "--reverse",
+                "{}..{}".format(old_revision, revision),
+            )
+        except git.exc.GitCommandError:
+            return False
+        # the oldest of the new commits has to sit on old_revision
+        return commits.split("\n")[0].split()[1:2] == [old_revision]
+
+    def _read_renames(self, revision, since=None, renames=None, former=None):
+        """
+        Return (renames, former) of all pages that have been renamed in the
+        history of revision. renames is a dict {former filename: latest
+        filename}, former its inverse {latest filename: {former filenames}}.
+
+        Git has to walk all commits to find a single filename, too. All
+        renames are read at once, so that this is not necessary for every
+        page that is not found. With since, continue the state passed in
+        renames and former with the commits in since..revision.
+        """
+        log_revision = (
+            revision if since is None else "{}..{}".format(since, revision)
+        )
+        rawlog = self.repo.git.log(
+            "--reverse",
+            "-m",
+            "--first-parent",
+            "--find-renames",
+            # two empty files are not the same page
+            "--no-rename-empty",
+            "--diff-filter=ADR",
+            "--name-status",
+            "--format=",
+            "-z",
+            log_revision,
+            "--",
+            "*.md",
+        )
+        renames = dict(renames or {})
+        # the inverse of renames: {latest filename: {former filenames}}
+        former = {
+            filename: set(filenames)
+            for filename, filenames in (former or {}).items()
+        }
+        # either "A" or "D", filename or "R<similarity>", old filename, new
+        # filename
+        entries = iter([entry for entry in rawlog.split("\0") if entry])
+        for status in entries:
+            old = next(entries) if status.startswith("R") else None
+            new = next(entries)
+            if status == "D":
+                # a page that is added later with that name is another page
+                for filename in former.pop(new, set()):
+                    renames.pop(filename, None)
+                continue
+            # new is (again) the name of a page and not a former name
+            if new in renames:
+                former[renames.pop(new)].discard(new)
+            if old is None:
+                continue
+            # everything that has been renamed to old follows to new
+            filenames = former.pop(old, set()) | {old}
+            renames.update(dict.fromkeys(filenames, new))
+            former.setdefault(new, set()).update(filenames)
+        return renames, former
+
+    def get_renamed_filename(self, filename):
+        """
+        Return the latest filename of a page that has been renamed, or None
+        if the last thing that happened to filename was not a rename. There
+        might be no file with the latest filename, e.g. if it was deleted.
+
+        The renames are read from the git history, so they include changes
+        that have been pushed or pulled. They are updated incrementally when
+        the previous HEAD is on the first-parent chain of the new HEAD.
+        """
+        self._check_reload()
+        head = self.head_hexsha()
+        if head is None:
+            return None
+        revision, renames, former = self._renames
+        if revision == head:
+            return renames.get(filename)
+        with self._renames_lock:
+            # another request might have read the history while this one
+            # waited for the lock, and HEAD might have moved on
+            head = self.head_hexsha()
+            if head is None:
+                return None
+            revision, renames, former = self._renames
+            if revision == head:
+                return renames.get(filename)
+            try:
+                if revision is not None and self._is_first_parent_ancestor(
+                    revision, head
+                ):
+                    renames, former = self._read_renames(
+                        head,
+                        since=revision,
+                        renames=renames,
+                        former=former,
+                    )
+                else:
+                    renames, former = self._read_renames(head)
+            except git.exc.GitCommandError:
+                return None
+            self._renames = (head, renames, former)
+        return renames.get(filename)
 
 
 storage = None

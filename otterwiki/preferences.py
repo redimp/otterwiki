@@ -240,6 +240,9 @@ def handle_app_preferences(form):
     _update_preference("SERVER_NAME", server_name)
     _update_preference("HOME_PAGE", home_page)
     _update_preference_if_changed("NOT_FOUND_PAGE", not_found_page)
+    _update_preference_if_changed(
+        "REDIRECT_RENAMED_PAGES", form.get("redirect_renamed_pages", "False")
+    )
 
     # commit changes to the database
     db.session.commit()

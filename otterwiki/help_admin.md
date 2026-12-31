@@ -28,6 +28,22 @@ The <span class="help-button">Robot Crawlers</span> configures what `robots.txt`
 is generated, when set to `Disallow` it indicates that to visiting crawlers that
 there not allowed to crawl the content.
 
+### Renamed pages
+
+When a page is renamed, links and bookmarks to its former name lead to a page
+that is not found. Check <span class="help-button"><input type="checkbox" style="display:inline;" id="redirect-renamed-pages" checked> Redirect renamed pages</span> to redirect visitors to the page instead. They see a
+message with a link to the former name, where a new page can be created.
+
+The renames are read from the git history of the wiki, so pages that were renamed
+before the option was enabled are redirected, too, as well as pages renamed
+in a clone of the repository. A page that exists is never redirected.
+
+Git recognizes a renamed page by comparing the content. A page that was renamed
+and largely rewritten in one commit is not redirected, e.g. a page that is mostly
+a list of links to its subpages, when it is renamed with "Update backlinks". A
+commit or a merge that deletes a page and adds a very similar one counts as a
+rename.
+
 ### User management
 
 All users are listed in a table under <span class="help-button"><span class="btn btn-square btn-sm"><i class="fas fa-users"></i></span> User management</span>. You can update the flags of the users by checking and unchecking the checkboxes, where <span class="help-button"><input type="checkbox" style="display:inline;" id="true" checked></span> means the flag is set and <span class="help-button"><input type="checkbox" style="display:inline;" id="false"></span> means the flag is not set. A set flag grants a privilege to a user.
