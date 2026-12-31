@@ -114,6 +114,35 @@ def test_is_valid_name():
         assert is_valid_name(n)[0] is False
 
 
+def test_is_valid_name_combining_marks():
+    for n in [
+        "प्रिया शर्मा",  # Hindi
+        "মোঃ রহিম",  # Bengali
+        "தமிழ்ச்செல்வி",  # Tamil
+        "กิตติ ศรีสุข",  # Thai
+        "လျှို့ဝှက်",  # Burmese, five marks on the first letter
+        "សុខ ស្រីមុំ",  # Khmer
+        "דָּוִד",  # Hebrew with vowel points
+        "مُحَمَّد",  # Arabic with vowel marks
+    ]:
+        assert is_valid_name(n) == (True, "name is valid")
+    for n in [
+        "\u0301",  # only a mark
+        "\u093f\u093e",  # only marks
+        "\u0301Anna",  # no letter before the mark
+        "Anna \u0301Lee",
+        "Anna-\u0301Lee",
+        "Z" + "\u0335\u0322\u0353\u034e\u0359\u0348" + "algo",  # stacked marks
+        "An\u034fna",  # invisible: combining grapheme joiner
+        "An\ufe0fna",  # invisible: variation selector
+        "A\u20ddnna",  # enclosing circle
+        "An\u202ena",  # right-to-left override
+        "http\u0301://example.com",
+        "<b\u0301>",
+    ]:
+        assert is_valid_name(n)[0] is False
+
+
 def test_empty():
     assert empty(None) is True
     assert empty("") is True
