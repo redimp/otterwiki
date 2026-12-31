@@ -1485,6 +1485,35 @@ def test_frontmatter_only_does_not_add_empty_paragraph():
         assert "<p></p>" not in html
 
 
+def test_frontmatter_title_ignores_hash_in_code():
+    frontmatter = "---\ntitle: Title from frontmatter\n---\n"
+    title = "<h1>Title from frontmatter</h1>"
+    # a # in code or in a comment is not a heading
+    for md in [
+        "```bash\n# install\n```\n",
+        "~~~\n# install\n~~~\n",
+        "```\n# not closed\n",
+        "Text\n\n    # install\n",
+        "- item\n\n  ```\n  # install\n  ```\n",
+        "<!--\n# comment\n-->\n",
+    ]:
+        html, _, _ = render.markdown(frontmatter + md)
+        assert title in html, md
+        assert html.count("<h1") == 1, md
+    # an H1 heading replaces the title
+    for md in [
+        "# Heading\n\n```\n# install\n```\n",
+        "```\n# install\n```\n\n# Heading\n",
+        "Heading\n=======\n",
+    ]:
+        html, _, _ = render.markdown(frontmatter + md)
+        assert title not in html, md
+        assert '<h1 id="heading">' in html, md
+    # an empty heading does not
+    html, _, _ = render.markdown(frontmatter + "#\n")
+    assert title in html
+
+
 def test_frontmatter_closing_delimiter_must_be_three_dashes():
     md = """---
 title: Not frontmatter
