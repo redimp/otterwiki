@@ -1485,33 +1485,61 @@ def test_frontmatter_only_does_not_add_empty_paragraph():
         assert "<p></p>" not in html
 
 
-def test_frontmatter_title_ignores_hash_in_code():
-    frontmatter = "---\ntitle: Title from frontmatter\n---\n"
-    title = '<h1 id="title-from-frontmatter">'
-    # a # in code or in a comment is not a heading
-    for md in [
+FRONTMATTER_TITLE = "---\ntitle: Title from frontmatter\n---\n"
+FRONTMATTER_H1 = '<h1 id="title-from-frontmatter">'
+
+
+@pytest.mark.parametrize(
+    "md",
+    [
+        # a # in code or in a comment is not a heading
         "```bash\n# install\n```\n",
         "~~~\n# install\n~~~\n",
         "```\n# not closed\n",
         "Text\n\n    # install\n",
         "- item\n\n  ```\n  # install\n  ```\n",
         "<!--\n# comment\n-->\n",
-    ]:
-        html, _, _ = render.markdown(frontmatter + md)
-        assert title in html, md
-        assert html.count("<h1") == 1, md
-    # an H1 heading replaces the title
-    for md in [
+        # the header of a ::: block is rendered as an h4
+        "::: info\n# Header\nBody\n:::\n",
+    ],
+)
+def test_frontmatter_title_ignores_hash_in_code(md):
+    html, _, _ = render.markdown(FRONTMATTER_TITLE + md)
+    assert FRONTMATTER_H1 in html
+    assert html.count("<h1") == 1
+
+
+@pytest.mark.parametrize(
+    "md",
+    [
         "# Heading\n\n```\n# install\n```\n",
         "```\n# install\n```\n\n# Heading\n",
         "Heading\n=======\n",
-    ]:
-        html, _, _ = render.markdown(frontmatter + md)
-        assert title not in html, md
-        assert '<h1 id="heading">' in html, md
-    # an empty heading does not
-    html, _, _ = render.markdown(frontmatter + "#\n")
-    assert title in html
+        "- # Heading\n",
+        "> # Heading\n",
+    ],
+)
+def test_frontmatter_title_replaced_by_h1(md):
+    html, _, _ = render.markdown(FRONTMATTER_TITLE + md)
+    assert FRONTMATTER_H1 not in html
+    assert '<h1 id="heading">' in html
+    assert html.count("<h1") == 1
+
+
+@pytest.mark.parametrize("md", ["#\n", "<h1>Raw</h1>\n"])
+def test_frontmatter_title_not_replaced(md):
+    # an empty heading and a raw <h1> tag do not replace the title
+    html, _, _ = render.markdown(FRONTMATTER_TITLE + md)
+    assert FRONTMATTER_H1 in html
+
+
+def test_frontmatter_title_check_no_backtracking():
+    # the check for an existing H1 must not take quadratic time on many
+    # lines of whitespace
+    md = FRONTMATTER_TITLE + "Text\n" + " \n" * 80000
+    t_start = time.perf_counter()
+    render.markdown(md)
+    assert time.perf_counter() - t_start < 1
 
 
 def test_frontmatter_title_is_a_heading():
