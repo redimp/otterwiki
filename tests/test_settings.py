@@ -103,6 +103,7 @@ def test_settings_change_password(app_with_user, test_client):
     rv = test_client.post(
         "/-/settings",
         data={
+            "password0": "password1234",
             "password1": "changedpassword",
             "password2": "changedpassword",
         },
@@ -114,6 +115,7 @@ def test_settings_change_password(app_with_user, test_client):
     rv = test_client.post(
         "/-/settings",
         data={
+            "password0": "changedpassword",
             "password1": "password1234",
             "password2": "password1234",
         },
@@ -127,6 +129,7 @@ def test_settings_change_password(app_with_user, test_client):
     rv = test_client.post(
         "/-/settings",
         data={
+            "password0": "password1234",
             "password1": pw,
             "password2": pw,
         },

@@ -36,6 +36,7 @@ from otterwiki.auth import (
     get_user,
     update_user,
     delete_user,
+    renew_session,
     generate_password_hash,
 )
 
@@ -870,6 +871,9 @@ def handle_user_edit(uid, form):
         )
     try:
         update_user(user)
+        if user.id == current_user.id:
+            # keep the admin signed in after a new email or password
+            renew_session(user)
         if user.is_approved and not user_was_already_approved:
             send_approvement_mail(user)
     except Exception as e:

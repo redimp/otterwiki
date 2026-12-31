@@ -100,6 +100,12 @@
 </div>
   </div>
 {% endif %}
+  {% if current_user.password_hash and not session.get("password_recovery") %}
+  <div class="form-group">
+    <label for="current-password" class="required">Current password</label>
+    <input name="password0" type="password" class="form-control" id="current-password" placeholder="Current password" autocomplete="current-password">
+  </div>
+  {% endif %}
   <div class="form-group">
     <label for="password" class="required">New Password</label>
     <input name="password1" type="password" class="form-control" id="password" placeholder="Password">

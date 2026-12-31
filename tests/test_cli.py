@@ -449,6 +449,34 @@ def test_password_send_reset_sends_email(runner_with_user, cli_app_with_user):
     mock_send_mail.assert_called_once()
 
 
+def test_password_send_reset_token_is_single_use(
+    runner_with_user, cli_app_with_user
+):
+    """The reset link from the command line can be used only once."""
+    import re
+
+    cli_app_with_user.config["MAIL_SERVER"] = "smtp.example.com"
+    cli_app_with_user.config["MAIL_DEFAULT_SENDER"] = "noreply@example.com"
+
+    with patch("otterwiki.cli.send_mail") as mock_send_mail:
+        result = runner_with_user.invoke(
+            args=["user", "password", "existing@example.com", "-r"]
+        )
+    assert result.exit_code == 0, result.output
+    body = mock_send_mail.call_args.kwargs["text_body"]
+    m = re.search(r"/-/recover_password/(\S+)", body)
+    assert m is not None
+    token = m.group(1)
+
+    client = cli_app_with_user.test_client()
+    rv = client.get(f"/-/recover_password/{token}", follow_redirects=True)
+    assert "please update your password." in rv.data.decode()
+    client.get("/-/logout")
+    rv = client.get(f"/-/recover_password/{token}", follow_redirects=True)
+    assert "please update your password." not in rv.data.decode()
+    assert "already used" in rv.data.decode()
+
+
 # ---------------------------------------------------------------------------
 # flask user delete
 # ---------------------------------------------------------------------------

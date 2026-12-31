@@ -69,8 +69,32 @@ class SimpleAuth:
 
     @staticmethod
     def session_token(user):
-        email = (user.email or "").encode("utf-8")
-        return hashlib.sha256(email).hexdigest()[:16]
+        # a new email address or a new password ends all sessions
+        key = str(app.config.get("SECRET_KEY", "")).encode("utf-8")
+        msg = "{}\0{}".format(user.email or "", user.password_hash or "")
+        return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).hexdigest()[
+            :16
+        ]
+
+    @staticmethod
+    def renew_session(user):
+        # give the current session the new token after a change of the
+        # email address or the password, keep the remember me cookie
+        remember_cookie = app.config.get(
+            "REMEMBER_COOKIE_NAME", "remember_token"
+        )
+        login_user(user, remember=remember_cookie in request.cookies)
+
+    @staticmethod
+    def password_recovery_token(user):
+        # the last_seen canary makes the token single-use
+        return serialize(
+            {
+                'email': user.email,
+                'ls': user.last_seen.isoformat() if user.last_seen else '',
+            },
+            salt="lost-password-email",
+        )
 
     def user_loader(self, id):
         uid, sep, token = str(id).partition(":")
@@ -79,38 +103,11 @@ class SimpleAuth:
         user = self.User.query.filter_by(id=int(uid)).first()
         if user is None:
             return None
-        if sep:
-            if not hmac.compare_digest(self.session_token(user), token):
-                return None
-            return user
-        # a cookie from before the session token: accept it only for an
-        # account that existed back then, and replace it with a new one
-        if not self.created_before_session_token(user):
+        # a cookie without the session token can not end with a new
+        # password, so it is not accepted
+        if not sep or not hmac.compare_digest(self.session_token(user), token):
             return None
-        session["_user_id"] = user.get_id()
-        remember_cookie = app.config.get(
-            "REMEMBER_COOKIE_NAME", "remember_token"
-        )
-        if "_remember" not in session and remember_cookie in request.cookies:
-            session["_remember"] = "set"
         return user
-
-    @staticmethod
-    def created_before_session_token(user):
-        try:
-            since = datetime.fromisoformat(
-                app.config.get("SESSION_TOKEN_SINCE", "")
-            )
-        except (TypeError, ValueError):
-            return False
-        if user.first_seen is None:
-            return True
-        first_seen = user.first_seen
-        if first_seen.tzinfo is None:
-            first_seen = first_seen.astimezone()
-        if since.tzinfo is None:
-            since = since.astimezone()
-        return first_seen < since
 
     def get_all_user(self):
         return self.User.query.order_by(self.User.email).all()
@@ -494,7 +491,15 @@ class SimpleAuth:
         if not empty(form.get("password1")) or not empty(
             form.get("password2")
         ):
-            if form.get("password1") != form.get("password2"):
+            if (
+                current_user.password_hash
+                and not session.get("password_recovery")
+                and not check_password_hash_backport(
+                    current_user.password_hash, form.get("password0") or ""
+                )
+            ):
+                toast("The current password is wrong.", "error")
+            elif form.get("password1") != form.get("password2"):
                 toast("The passwords do not match.", "error")
             elif (
                 len(form.get("password1")) < app.config['PASSWORD_MIN_LENGTH']
@@ -512,6 +517,9 @@ class SimpleAuth:
                 )
                 db.session.add(current_user)
                 db.session.commit()
+                # all other sessions end with the new password
+                self.renew_session(current_user._get_current_object())
+                session.pop("password_recovery", None)
                 toast("Your password was updated successfully.", "success")
 
         return redirect(url_for("settings"))
@@ -535,13 +543,7 @@ class SimpleAuth:
             )
         else:
             # recovery process
-            token = serialize(
-                {
-                    'email': email,
-                    'ls': user.last_seen.isoformat() if user.last_seen else '',
-                },
-                salt="lost-password-email",
-            )
+            token = self.password_recovery_token(user)
             # generate mail
             subject = "Password Recovery - {} - An Otter Wiki".format(
                 app.config["SITE_NAME"]
@@ -573,31 +575,28 @@ class SimpleAuth:
             )
             toast("Invalid token.", "error")
             return redirect(url_for("login"))
-        # Support both old (plain string) and new (dict) token formats
-        if isinstance(token_data, str):
-            email = token_data
-            check_canary = False
-        else:
-            email = token_data['email']
-            check_canary = True
+        # tokens without the last_seen canary can be used more than once
+        if not isinstance(token_data, dict) or 'email' not in token_data:
+            toast("Invalid token.", "error")
+            return redirect(url_for("login"))
+        email = token_data['email']
         user = self.User.query.filter_by(email=email).first()
         if user is not None:
-            # For new-format tokens: validate last_seen canary (single-use enforcement)
-            if check_canary:
-                expected_ls = (
-                    user.last_seen.isoformat() if user.last_seen else ''
+            # validate the last_seen canary (single-use enforcement)
+            expected_ls = user.last_seen.isoformat() if user.last_seen else ''
+            if token_data.get('ls') != expected_ls:
+                app.logger.warning(
+                    f"auth.recover_password_token() expired email={email} last_seen={token_data.get('ls')}"
                 )
-                if token_data.get('ls') != expected_ls:
-                    app.logger.warning(
-                        f"auth.recover_password_token() expired email={email} last_seen={token_data.get('ls')}"
-                    )
-                    toast("Token already used or expired.", "error")
-                    return redirect(url_for("login"))
+                toast("Token already used or expired.", "error")
+                return redirect(url_for("login"))
             # Invalidate the token by updating last_seen NOW (before login_user)
             user.last_seen = datetime.now()
             db.session.add(user)
             db.session.commit()
             login_user(user, remember=False)
+            # allow a new password without the current one
+            session["password_recovery"] = True
             app.logger.info(
                 "auth: Password recovery successful: {}".format(email)
             )
@@ -935,6 +934,11 @@ def update_user(*args, **kwargs):
 
 def delete_user(user):
     return auth_manager.delete_user(user)
+
+
+def renew_session(user):
+    if hasattr(auth_manager, "renew_session"):
+        auth_manager.renew_session(user)
 
 
 def check_credentials(email, password):

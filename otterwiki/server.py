@@ -296,16 +296,6 @@ def update_app_config():
 
 with app.app_context():
     db.create_all()
-    # remember since when login cookies carry a session token. Older
-    # cookies are only valid for accounts created before this time.
-    if Preferences.query.filter_by(name="SESSION_TOKEN_SINCE").first() is None:
-        db.session.add(
-            Preferences(  # pyright: ignore
-                name="SESSION_TOKEN_SINCE",
-                value=datetime.datetime.now(datetime.UTC).isoformat(),
-            )
-        )
-        db.session.commit()
 update_app_config()
 
 

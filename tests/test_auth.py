@@ -615,7 +615,10 @@ def test_lost_password_invalid_token(app_with_user, test_client):
     from otterwiki.helper import serialize
 
     # generate token
-    token = serialize("nonexistent@email.address", salt="lost-password-email")
+    token = serialize(
+        {"email": "nonexistent@email.address", "ls": ""},
+        salt="lost-password-email",
+    )
     rv = test_client.get(
         f"/-/recover_password/{token}",
         follow_redirects=True,
@@ -1513,6 +1516,209 @@ def test_session_survives_without_user_change(app_with_user):
     assert "Name a@example.org" in result.data.decode()
 
 
+def _new_request():
+    from flask import g
+    from otterwiki.auth import db
+
+    # act like a new request: drop cached objects
+    db.session.remove()
+    g.pop("_login_user", None)
+    g.pop("csrf_token", None)
+
+
+def _login_client(app, email, password, remember=False):
+    client = app.test_client()
+    data = {"email": email, "password": password}
+    if remember:
+        data["remember"] = "1"
+    result = client.post("/-/login", data=data, follow_redirects=True)
+    assert "You logged in successfully." in result.data.decode()
+    _new_request()
+    return client
+
+
+def _change_password_by_user(app, new_password):
+    client = _login_client(app, "a@example.org", "passwordA1234")
+    result = client.post(
+        "/-/settings",
+        data={
+            "password0": "passwordA1234",
+            "password1": new_password,
+            "password2": new_password,
+        },
+        follow_redirects=True,
+    )
+    assert "Your password was updated successfully." in result.data.decode()
+
+
+def _change_password_by_admin(app, new_password):
+    from otterwiki.auth import SimpleAuth
+
+    uid = SimpleAuth.User.query.filter_by(email="a@example.org").first().id
+    client = _login_client(app, "mail@example.org", "password1234")
+    result = client.post(
+        f"/-/user/{uid}",
+        data={
+            "name": "Name a@example.org",
+            "email": "a@example.org",
+            "password1": new_password,
+            "password2": new_password,
+            "allow_read": "1",
+            "is_approved": "1",
+            "email_confirmed": "1",
+        },
+        follow_redirects=True,
+    )
+    assert "Updated password" in result.data.decode()
+
+
+def _change_password_by_cli(app, args):
+    result = app.test_cli_runner().invoke(
+        args=["user", "password", "a@example.org"] + args,
+        input="newpassword1234\nnewpassword1234\n",
+    )
+    assert result.exit_code == 0, result.output
+
+
+@pytest.mark.parametrize("remember", [False, True])
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda app: _change_password_by_user(app, "newpassword1234"),
+        lambda app: _change_password_by_admin(app, "newpassword1234"),
+        lambda app: _change_password_by_cli(app, ["-i"]),
+        lambda app: _change_password_by_cli(app, ["-g"]),
+        lambda app: _change_password_by_cli(app, ["-d"]),
+    ],
+    ids=["user", "admin", "cli-interactive", "cli-generate", "cli-delete"],
+)
+def test_session_ends_with_new_password(app_with_user, remember, change):
+    from otterwiki.auth import auth_manager
+
+    _add_user_for_reuse("a@example.org", "passwordA1234")
+    client = _login_client(
+        app_with_user, "a@example.org", "passwordA1234", remember
+    )
+    change(app_with_user)
+    _new_request()
+    if remember:
+        # only the remember cookie is left
+        client.delete_cookie("session")
+    result = client.get("/-/settings")
+    assert result.status_code == 302
+    assert "/-/login" in result.headers["Location"]
+    # the old cookie can not set a password
+    _new_request()
+    client.post(
+        "/-/settings",
+        data={"password1": "takenover1234", "password2": "takenover1234"},
+    )
+    _new_request()
+    assert not auth_manager.check_credentials("a@example.org", "takenover1234")
+
+
+@pytest.mark.parametrize("remember", [False, True])
+def test_own_session_survives_new_password(app_with_user, remember):
+    _add_user_for_reuse("a@example.org", "passwordA1234")
+    client = _login_client(
+        app_with_user, "a@example.org", "passwordA1234", remember
+    )
+    result = client.post(
+        "/-/settings",
+        data={
+            "password0": "passwordA1234",
+            "password1": "newpassword1234",
+            "password2": "newpassword1234",
+        },
+        follow_redirects=True,
+    )
+    assert "Your password was updated successfully." in result.data.decode()
+    _new_request()
+    if remember:
+        # the remember cookie has the new token
+        client.delete_cookie("session")
+    result = client.get("/-/settings")
+    assert result.status_code == 200
+    assert "Name a@example.org" in result.data.decode()
+
+
+def test_admin_session_survives_own_new_password(app_with_user):
+    from otterwiki.auth import SimpleAuth
+
+    uid = SimpleAuth.User.query.filter_by(email="mail@example.org").first().id
+    client = _login_client(app_with_user, "mail@example.org", "password1234")
+    result = client.post(
+        f"/-/user/{uid}",
+        data={
+            "name": "Test User",
+            "email": "mail@example.org",
+            "password1": "newpassword1234",
+            "password2": "newpassword1234",
+            "is_admin": "1",
+        },
+        follow_redirects=True,
+    )
+    assert "Updated password" in result.data.decode()
+    _new_request()
+    result = client.get("/-/settings")
+    assert result.status_code == 200
+
+
+@pytest.mark.parametrize("current", [None, "", "wrongpassword"])
+def test_new_password_needs_current_password(app_with_user, current):
+    from otterwiki.auth import auth_manager
+
+    _add_user_for_reuse("a@example.org", "passwordA1234")
+    client = _login_client(app_with_user, "a@example.org", "passwordA1234")
+    data = {"password1": "newpassword1234", "password2": "newpassword1234"}
+    if current is not None:
+        data["password0"] = current
+    result = client.post("/-/settings", data=data, follow_redirects=True)
+    html = result.data.decode()
+    assert "The current password is wrong." in html
+    assert "Your password was updated successfully." not in html
+    _new_request()
+    assert auth_manager.check_credentials("a@example.org", "passwordA1234")
+
+
+def test_new_password_after_recovery_without_current_password(
+    app_with_user,
+):
+    from otterwiki.auth import auth_manager, SimpleAuth
+
+    user = _add_user_for_reuse("a@example.org", "passwordA1234")
+    token = SimpleAuth.password_recovery_token(user)
+    client = app_with_user.test_client()
+    result = client.get(f"/-/recover_password/{token}", follow_redirects=True)
+    html = result.data.decode()
+    assert "please update your password." in html
+    assert 'name="password0"' not in html
+    _new_request()
+    result = client.post(
+        "/-/settings",
+        data={"password1": "newpassword1234", "password2": "newpassword1234"},
+        follow_redirects=True,
+    )
+    html = result.data.decode()
+    assert "Your password was updated successfully." in html
+    # the next change needs the current password again
+    assert 'name="password0"' in html
+    _new_request()
+    assert auth_manager.check_credentials("a@example.org", "newpassword1234")
+
+
+def test_recovery_token_without_canary_is_refused(app_with_user, test_client):
+    from otterwiki.helper import serialize
+
+    token = serialize("another@user.org", salt="lost-password-email")
+    result = test_client.get(
+        f"/-/recover_password/{token}", follow_redirects=True
+    )
+    html = result.data.decode()
+    assert "Invalid token." in html
+    assert "please update your password." not in html
+
+
 def _legacy_client(app, uid, remember):
     from flask_login.utils import encode_cookie
 
@@ -1527,52 +1733,18 @@ def _legacy_client(app, uid, remember):
 
 
 @pytest.mark.parametrize("remember", [False, True])
-def test_legacy_session_is_accepted_and_replaced(app_with_user, remember):
+def test_session_without_token_is_refused(app_with_user, remember):
     from datetime import datetime, timedelta, UTC
-    from flask import g
-    from flask_login.utils import decode_cookie
-    from otterwiki.auth import db
 
     user_a = _add_user_for_reuse("a@example.org", "passwordA1234")
-    uid = user_a.id
-    # the upgrade happens after user a was created
+    # versions up to 2.29.0 accepted this cookie for an account created
+    # before SESSION_TOKEN_SINCE
     app_with_user.config["SESSION_TOKEN_SINCE"] = (
         datetime.now(UTC) + timedelta(seconds=1)
     ).isoformat()
-    client = _legacy_client(app_with_user, uid, remember)
-    db.session.remove()
-    g.pop("_login_user", None)
-    result = client.get("/-/settings")
-    assert result.status_code == 200
-    assert "Name a@example.org" in result.data.decode()
-    # the old cookie was replaced by one with a session token
-    with client.session_transaction() as sess:
-        assert sess["_user_id"].startswith(f"{uid}:")
-    if remember:
-        cookie = client.get_cookie("remember_token")
-        assert cookie is not None
-        assert decode_cookie(cookie.value).startswith(f"{uid}:")
-
-
-@pytest.mark.parametrize("remember", [False, True])
-def test_legacy_session_of_deleted_user_with_reused_id(
-    app_with_user, remember
-):
-    from datetime import datetime, UTC
-    from flask import g
-    from otterwiki.auth import db, delete_user
-
-    user_a = _add_user_for_reuse("a@example.org", "passwordA1234")
-    uid = user_a.id
-    # the upgrade happens, then the admin deletes user a
-    app_with_user.config["SESSION_TOKEN_SINCE"] = datetime.now(UTC).isoformat()
-    delete_user(user_a)
-    user_b = _add_user_for_reuse("b@example.org", "passwordB1234")
-    assert user_b.id == uid
-    # user a still has a cookie from before the upgrade
-    client = _legacy_client(app_with_user, uid, remember)
-    db.session.remove()
-    g.pop("_login_user", None)
+    # a cookie from before 2.29.0 has only the id
+    client = _legacy_client(app_with_user, user_a.id, remember)
+    _new_request()
     result = client.get("/-/settings")
     assert result.status_code == 302
     assert "/-/login" in result.headers["Location"]

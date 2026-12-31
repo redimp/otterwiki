@@ -20,7 +20,7 @@ from flask.cli import AppGroup
 
 from otterwiki.server import app, db
 from otterwiki.util import is_valid_email, is_valid_name
-from otterwiki.helper import send_mail, serialize
+from otterwiki.helper import send_mail
 
 user_cli = AppGroup("user", help="User management commands.")
 
@@ -422,7 +422,9 @@ def user_password(
             )
             sys.exit(1)
 
-        token = serialize(user.email, salt="lost-password-email")
+        from otterwiki.auth import SimpleAuth
+
+        token = SimpleAuth.password_recovery_token(user)
         subject = "Password Recovery - {} - An Otter Wiki".format(
             current_app.config["SITE_NAME"]
         )
