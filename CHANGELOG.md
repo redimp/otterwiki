@@ -7,6 +7,88 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 <!-- insertion marker -->
 
+## [v2.29.0](https://github.com/redimp/otterwiki/releases/tag/v2.29.0) - 2026-12-31
+
+<small>[Compare with v2.28.2](https://github.com/redimp/otterwiki/compare/v2.28.2...v2.29.0)</small>
+
+### Security Fixes
+
+- Escape html blocks with markup that html.parser leaves unparsed
+  ([61cc439](https://github.com/redimp/otterwiki/commit/61cc439)).
+  Thanks to @tt3p9 for reaching out and reporting this issue.
+- Bind login sessions to the user account, not only the id
+  ([2cfd218](https://github.com/redimp/otterwiki/commit/2cfd218)).
+  Thanks to @karamkhalil08 for reaching out and reporting this issue.
+- Place the preview cursor only in text or in front of a tag
+  ([7bcfc26](https://github.com/redimp/otterwiki/commit/7bcfc26)).
+  Thanks to @karamkhalil08 for reaching out and reporting this issue.
+- Accept only POST requests to save a draft
+  ([6157531](https://github.com/redimp/otterwiki/commit/6157531)).
+  Thanks to @adityasunny06 for reaching out and reporting this issue.
+- Drop invalid characters from the commit author
+  ([569b502](https://github.com/redimp/otterwiki/commit/569b502)).
+  Thanks to @Cosmess for reaching out and reporting this issue.
+- Limit the nesting depth of blocks and the depth of page paths, and prevent
+  backtracking in the WikiLink regex
+  ([d965844](https://github.com/redimp/otterwiki/commit/d965844),
+  [beca719](https://github.com/redimp/otterwiki/commit/beca719),
+  [d0303c5](https://github.com/redimp/otterwiki/commit/d0303c5)).
+  Thanks to @amir-benamor for reaching out and reporting this issue.
+
+### Features
+
+- Detect the text direction of pages (right-to-left scripts), see #364,
+  [#640](https://github.com/redimp/otterwiki/pull/640) by @EngAbdalrhman
+  ([ffb3183](https://github.com/redimp/otterwiki/commit/ffb3183),
+  [e199d96](https://github.com/redimp/otterwiki/commit/e199d96),
+  [95144eb](https://github.com/redimp/otterwiki/commit/95144eb)).
+
+### Bug Fixes
+
+- Show the frontmatter title when only code contains a #,
+  [#651](https://github.com/redimp/otterwiki/pull/651) by @otavioturatti
+  ([5adb6e2](https://github.com/redimp/otterwiki/commit/5adb6e2)).
+- Give the frontmatter title an anchor and a toc entry
+  ([93989e8](https://github.com/redimp/otterwiki/commit/93989e8)).
+- Remove a debug print from the empty pages check
+  ([e83f435](https://github.com/redimp/otterwiki/commit/e83f435)).
+- Accept names written with combining marks,
+  [#650](https://github.com/redimp/otterwiki/pull/650) by @otavioturatti
+  ([2861ad5](https://github.com/redimp/otterwiki/commit/2861ad5)).
+- Keep wider rows in headerless CSV datatables,
+  [#649](https://github.com/redimp/otterwiki/pull/649) by @guobingke
+  ([8409c93](https://github.com/redimp/otterwiki/commit/8409c93)).
+- Read CSV datatables with CR-only row endings,
+  [#648](https://github.com/redimp/otterwiki/pull/648) by @guobingke
+  ([bcea4e9](https://github.com/redimp/otterwiki/commit/bcea4e9)).
+- Keep a relative SITE_LOGO in changelog feeds,
+  [#643](https://github.com/redimp/otterwiki/pull/643) by @luxiaoyu070
+  ([17a1641](https://github.com/redimp/otterwiki/commit/17a1641),
+  [5c210c7](https://github.com/redimp/otterwiki/commit/5c210c7)).
+- Remove the stray quote from the copy to clipboard button
+  ([d212eaf](https://github.com/redimp/otterwiki/commit/d212eaf)).
+- Follow links with characters that page names drop, and check only
+  directories inside the repository when renaming,
+  [#644](https://github.com/redimp/otterwiki/pull/644) by @tm-droid
+  ([15a46ee](https://github.com/redimp/otterwiki/commit/15a46ee),
+  [1083b01](https://github.com/redimp/otterwiki/commit/1083b01)).
+- Keep the first named CSV column when an attachment starts with a UTF-8 BOM,
+  [#642](https://github.com/redimp/otterwiki/pull/642) by @draarivpatel-ui
+  ([f2ec047](https://github.com/redimp/otterwiki/commit/f2ec047)).
+- Update links with parentheses or a title when renaming a page,
+  [#641](https://github.com/redimp/otterwiki/pull/641) by @tm-droid
+  ([3045ad1](https://github.com/redimp/otterwiki/commit/3045ad1)).
+- Respect the EXIF orientation of photos in thumbnails and decode large
+  photos at a reduced size,
+  [#639](https://github.com/redimp/otterwiki/pull/639) by @draarivpatel-ui
+  ([5c1ea44](https://github.com/redimp/otterwiki/commit/5c1ea44),
+  [af0463c](https://github.com/redimp/otterwiki/commit/af0463c)).
+
+### Refactoring
+
+- Skip the frontmatter title without an otterwiki renderer
+  ([c0c8014](https://github.com/redimp/otterwiki/commit/c0c8014)).
+
 ## [v2.28.2](https://github.com/redimp/otterwiki/releases/tag/v2.28.2) - 2026-12-23
 
 <small>[Compare with v2.28.1](https://github.com/redimp/otterwiki/compare/v2.28.1...v2.28.2)</small>
