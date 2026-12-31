@@ -281,10 +281,10 @@ Options specific to CSV:
             data_rows = rows
 
         # Determine which columns to include
-        n_cols = len(
-            header_row
+        n_cols = (
+            len(header_row)
             if header_row is not None
-            else (data_rows[0] if data_rows else [])
+            else max(map(len, data_rows), default=0)
         )
         all_indices = list(range(n_cols))
 

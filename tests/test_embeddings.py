@@ -937,9 +937,10 @@ def test_datatable_csv_header_override_no_xss(create_app):
     assert thead.find("img") is None  # pyright: ignore
 
 
-def test_datatable_csv_no_header(create_app):
+@pytest.mark.parametrize("first_row", ["Alice;42", "Alice"])
+def test_datatable_csv_no_header(create_app, first_row):
     author = ("Test Author", "test@example.com")
-    csv_content = "Alice;42\nBob;7\n"
+    csv_content = f"{first_row}\nBob;7\n"
     create_app.storage.store(
         "csvpage_nohdr.md",
         content="# CSV Test\n{{datatable\n|src=data.csv\n|header=false\n}}\n",
@@ -962,7 +963,12 @@ def test_datatable_csv_no_header(create_app):
     )  # pyright: ignore
     assert table is not None
     assert "Alice" in html
-    assert "Bob" in html
+    assert [cell.text for cell in table.find_all("td")] == [
+        "Alice",
+        "42" if ";" in first_row else "",
+        "Bob",
+        "7",
+    ]
     assert table.find("thead") is None
 
 
