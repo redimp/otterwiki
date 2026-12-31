@@ -65,6 +65,7 @@ app.config.update(
     SIDEBAR_MENUTREE_MODE="SORTED",
     SIDEBAR_MENUTREE_IGNORE_CASE=False,
     PAGE_INDEX_NATURAL_SORT=False,
+    PAGE_INDEX_SORT_BY_PAGE_NAME=False,
     SIDEBAR_MENUTREE_MAXDEPTH="",
     SIDEBAR_MENUTREE_FOCUS="SUBTREE",  # OFF
     SIDEBAR_CUSTOM_MENU="",
@@ -258,6 +259,7 @@ def update_app_config():
                 "RETAIN_PAGE_NAME_CASE",
                 "SIDEBAR_MENUTREE_IGNORE_CASE",
                 "PAGE_INDEX_NATURAL_SORT",
+                "PAGE_INDEX_SORT_BY_PAGE_NAME",
                 "GIT_WEB_SERVER",
                 "GIT_REMOTE_PUSH_ENABLED",
                 "GIT_REMOTE_PULL_ENABLED",

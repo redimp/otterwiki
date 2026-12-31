@@ -90,6 +90,12 @@ Shortcuts not listed in the sidebar are available via the <span class="btn btn-s
         <label for="page_index_natural_sort">Natural Sort (case insensitive, numbers in order: 1, 2, 10). Also applies to page indexes.</label>
       </div>
     </div>
+    <div class="form-group">
+      <div class="custom-checkbox">
+        <input {%if config.PAGE_INDEX_SORT_BY_PAGE_NAME %}checked{% endif %} type="checkbox" id="page_index_sort_by_page_name" name="page_index_sort_by_page_name" value="True">
+        <label for="page_index_sort_by_page_name">Sort the Page Index by page name, not by folder. A page named like another is shown as "git (Tools)". The sidebar keeps its own order.</label>
+      </div>
+    </div>
 {##}
 {%if config.RETAIN_PAGE_NAME_CASE %}
     <div class="form-group">

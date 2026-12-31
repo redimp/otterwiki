@@ -33,6 +33,7 @@ from otterwiki.util import (
     get_page_directoryname,
     join_path,
     natural_path_key,
+    natural_sort_key,
     split_path,
 )
 
@@ -195,9 +196,67 @@ class PageIndex:
                 )
             )
 
+        if app.config["PAGE_INDEX_SORT_BY_PAGE_NAME"] and self.path is None:
+            self._sort_by_page_name(md_files)
+
         app.logger.debug(
             f"PageIndex({self.path}) parsing files took {timer() - t_start:.3f} seconds."
         )
+
+    def _sort_by_page_name(self, md_files: List[str]):
+        """List pages by their own name, not by the folder they sit in.
+
+        A page that shares its name with one in another folder keeps the
+        folder in the label, so "Tools/git" reads "git (Tools)". The sidebar
+        is built separately and keeps its own order.
+        """
+        pages = [
+            entry
+            for entries in self.toc.values()
+            for entry in entries
+            if not entry.has_children
+        ]
+        remaining = list(md_files)
+        folders = []
+        for entry in pages:
+            folder = ""
+            for fn in remaining:
+                if (
+                    get_pagename_for_title(fn, full=False).casefold()
+                    == entry.title.casefold()
+                ):
+                    folder = os.path.dirname(fn)
+                    remaining.remove(fn)
+                    break
+            folders.append(folder)
+        shared = {
+            entry.title.casefold()
+            for entry, folder in zip(pages, folders)
+            if folder
+            and any(
+                other.title.casefold() == entry.title.casefold()
+                and other is not entry
+                for other in pages
+            )
+        }
+        labelled = []
+        for entry, folder in zip(pages, folders):
+            title = entry.title
+            if folder and entry.title.casefold() in shared:
+                title = f"{entry.title} ({folder})"
+            labelled.append((title, entry))
+        sort_key = (
+            natural_sort_key
+            if app.config["PAGE_INDEX_NATURAL_SORT"]
+            else str.casefold
+        )
+        labelled.sort(key=lambda item: sort_key(item[0]))
+        self.toc = {}
+        for title, entry in labelled:
+            entry.title = title
+            entry.depth = 0
+            letter = title[0].upper()
+            self.toc.setdefault(letter, []).append(entry)
 
     def meta_description(self) -> str:
         """
