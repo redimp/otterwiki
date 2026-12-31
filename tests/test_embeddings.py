@@ -937,10 +937,58 @@ def test_datatable_csv_header_override_no_xss(create_app):
     assert thead.find("img") is None  # pyright: ignore
 
 
-@pytest.mark.parametrize("first_row", ["Alice;42", "Alice"])
-def test_datatable_csv_no_header(create_app, first_row):
+@pytest.mark.parametrize(
+    "csv_content, expected_rows",
+    [
+        pytest.param(
+            "Alice;42\nBob;7\n",
+            [["Alice", "42"], ["Bob", "7"]],
+            id="rectangular",
+        ),
+        pytest.param(
+            "Alice\nBob;7\n",
+            [["Alice", ""], ["Bob", "7"]],
+            id="short-first-row",
+        ),
+        pytest.param(
+            "Alice;42\nBob\n",
+            [["Alice", "42"], ["Bob", ""]],
+            id="short-last-row",
+        ),
+        pytest.param(
+            "Alice\nBob;7;x\nCarol;3\n",
+            [["Alice", "", ""], ["Bob", "7", "x"], ["Carol", "3", ""]],
+            id="widest-row-in-middle",
+        ),
+        pytest.param(
+            "Alice\nBob\n",
+            [["Alice"], ["Bob"]],
+            id="single-column",
+        ),
+        pytest.param(
+            "Alice;42\n",
+            [["Alice", "42"]],
+            id="single-row",
+        ),
+        pytest.param(
+            "Alice;42\n\nBob;7\n",
+            [["Alice", "42"], ["", ""], ["Bob", "7"]],
+            id="blank-line",
+        ),
+        pytest.param(
+            '"Doe; Jane";42\nBob\n',
+            [["Doe; Jane", "42"], ["Bob", ""]],
+            id="quoted-delimiter",
+        ),
+        pytest.param(
+            "Alice\nBob;7",
+            [["Alice", ""], ["Bob", "7"]],
+            id="no-trailing-newline",
+        ),
+    ],
+)
+def test_datatable_csv_no_header(create_app, csv_content, expected_rows):
     author = ("Test Author", "test@example.com")
-    csv_content = f"{first_row}\nBob;7\n"
     create_app.storage.store(
         "csvpage_nohdr.md",
         content="# CSV Test\n{{datatable\n|src=data.csv\n|header=false\n}}\n",
@@ -962,14 +1010,14 @@ def test_datatable_csv_no_header(create_app, first_row):
         "table", id=lambda v: v and v.startswith("s-dt-")  # pyright: ignore
     )  # pyright: ignore
     assert table is not None
-    assert "Alice" in html
-    assert [cell.text for cell in table.find_all("td")] == [
-        "Alice",
-        "42" if ";" in first_row else "",
-        "Bob",
-        "7",
-    ]
     assert table.find("thead") is None
+    tbody = table.find("tbody")  # pyright: ignore
+    assert tbody is not None
+    rows = [
+        [td.text for td in tr.find_all("td")]  # pyright: ignore
+        for tr in tbody.find_all("tr")  # pyright: ignore
+    ]
+    assert rows == expected_rows
 
 
 def test_datatable_csv_missing_file(create_app):
