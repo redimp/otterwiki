@@ -922,23 +922,15 @@ class mistunePluginFrontmatterTitle:
     or explicitly defining their own H1 headings in the markdown content.
     """
 
-    def before_parse(self, md, state):
-        # Initialize state if needed
-        if 'has_h1_heading' not in state.env:
-            state.env['has_h1_heading'] = False
-
-        # Check if the document has an H1 header
-        # Look for ATX style headers (# Title) with proper regex
-        # that accounts for optional spaces at start of line
-        h1_pattern = re.compile(r'^\s*#\s+\S.*$', re.MULTILINE)
-        if h1_pattern.search(state.src):
-            state.env['has_h1_heading'] = True
-
     def after_render(self, md, result, state):
+        # the toc knows the headings that have been rendered, a # in a code
+        # block is not one of them
+        has_h1_heading = any(
+            level == 1 and text.strip()
+            for _, text, level, _, _ in md.renderer.toc_tree
+        )
         # Add H1 title if we have frontmatter title and no existing H1
-        if state.env.get('frontmatter_title') and not state.env.get(
-            'has_h1_heading', False
-        ):
+        if state.env.get('frontmatter_title') and not has_h1_heading:
             title = state.env['frontmatter_title']
             h1_element = f'<h1>{mistune.escape(title)}</h1>'
 
@@ -957,8 +949,7 @@ class mistunePluginFrontmatterTitle:
         return result
 
     def __call__(self, md):
-        # Register hooks to run before parsing and after rendering
-        md.before_parse_hooks.append(self.before_parse)
+        # Register hook to run after rendering
         md.after_render_hooks.append(self.after_render)
 
 
