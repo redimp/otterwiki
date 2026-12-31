@@ -638,7 +638,11 @@ def is_valid_name(
 
     # Allow letters from any language, spaces, hyphens, apostrophes
     # Common in names across cultures: spaces, hyphens, apostrophes, periods
-    valid_chars: str = r'^[\p{L}\s\'\-\.]+$'
+    # Many scripts write vowels and signs as combining marks. Accept up to five
+    # visible ones per letter, so that marks cannot be stacked over other lines
+    valid_chars: str = (
+        r'^(?:\p{L}(?:(?!\p{DI})[\p{Mn}\p{Mc}]){0,5}|[\s\'\-\.])+$'
+    )
 
     if not regex.match(valid_chars, name, regex.UNICODE):
         return (
