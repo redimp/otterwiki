@@ -932,7 +932,14 @@ class mistunePluginFrontmatterTitle:
         # Add H1 title if we have frontmatter title and no existing H1
         if state.env.get('frontmatter_title') and not has_h1_heading:
             title = state.env['frontmatter_title']
-            h1_element = f'<h1>{mistune.escape(title)}</h1>'
+            # render the title like a heading in the markdown, the anchor is
+            # reserved after the other headings so their anchors stay stable
+            h1_element = md.renderer.heading(mistune.escape(title), 1)
+            # the title is the first heading of the page, which makes it the
+            # first entry of the toc and the title of the page
+            toc = md.renderer.toc_tree
+            toc.insert(0, toc.pop())
+            toc[:] = [(i, *entry[1:]) for i, entry in enumerate(toc)]
 
             # Insert after frontmatter if present
             if (

@@ -1481,13 +1481,13 @@ def test_frontmatter_only_does_not_add_empty_paragraph():
             '<details class="collapse-panel" dir="ltr" id="frontmatter">'
             in html
         )
-        assert "<h1>Title from frontmatter</h1>" in html
+        assert '<h1 id="title-from-frontmatter">' in html
         assert "<p></p>" not in html
 
 
 def test_frontmatter_title_ignores_hash_in_code():
     frontmatter = "---\ntitle: Title from frontmatter\n---\n"
-    title = "<h1>Title from frontmatter</h1>"
+    title = '<h1 id="title-from-frontmatter">'
     # a # in code or in a comment is not a heading
     for md in [
         "```bash\n# install\n```\n",
@@ -1512,6 +1512,29 @@ def test_frontmatter_title_ignores_hash_in_code():
     # an empty heading does not
     html, _, _ = render.markdown(frontmatter + "#\n")
     assert title in html
+
+
+def test_frontmatter_title_is_a_heading():
+    md = "---\ntitle: My Title\n---\n## Intro\n\n## My Title\n"
+    html, toc, _ = render.markdown(md)
+    # the title has an anchor like every other heading
+    h1 = BeautifulSoup(html, "html.parser").find("h1")
+    assert h1 is not None
+    assert h1.get("id") == "my-title-1"
+    assert h1.get_text() == "My Title"
+    anchor = h1.find("a", class_="anchor")
+    assert anchor is not None
+    assert anchor.get("href") == "#my-title-1"
+    # the title comes first in the toc, the anchors of the headings in the
+    # markdown do not change
+    assert toc == [
+        (0, "My Title", 1, "My Title", "my-title-1"),
+        (1, "Intro", 2, "Intro", "intro"),
+        (2, "My Title", 2, "My Title", "my-title"),
+    ]
+    # an H1 in the markdown replaces the title, also in the toc
+    _, toc, _ = render.markdown("---\ntitle: My Title\n---\n# Heading\n")
+    assert [t[3] for t in toc] == ["Heading"]
 
 
 def test_frontmatter_closing_delimiter_must_be_three_dashes():

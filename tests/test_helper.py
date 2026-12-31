@@ -263,6 +263,22 @@ def test_get_pagename_for_title_header_wins_retain_case(
     )
 
 
+def test_frontmatter_title_wins_page_title(test_client):
+    from test_otterwiki import save_shortcut
+
+    save_shortcut(
+        test_client,
+        "frontmatter-page",
+        "---\ntitle: Title from frontmatter\n---\n## Intro\n",
+        "added",
+    )
+    rv = test_client.get("/frontmatter-page")
+    assert rv.status_code == 200
+    html = rv.data.decode()
+    assert "<title>Title from frontmatter" in html
+    assert 'href="#title-from-frontmatter"' in html
+
+
 def test_header_wins_page_title(test_client):
     from test_otterwiki import save_shortcut
     from otterwiki.helper import get_breadcrumbs
