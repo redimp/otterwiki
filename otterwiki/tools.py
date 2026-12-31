@@ -140,8 +140,6 @@ def handle_housekeeping_emptypages(form):
             continue
         # check for header only
         if re.match(r"^# ([^ \r\n]+)$", content):
-            if pagename == "Imageresize":
-                print(f"{content=}")
             pages[pagename] = "Header only"
             continue
         lines = content.count("\n") + 1
