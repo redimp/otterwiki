@@ -923,6 +923,9 @@ class mistunePluginFrontmatterTitle:
     """
 
     def after_render(self, md, result, state):
+        # the title needs the toc and the heading() of OtterwikiMdRenderer
+        if not hasattr(md.renderer, 'toc_tree'):
+            return result
         # the toc knows the headings that have been rendered, a # in a code
         # block is not one of them
         has_h1_heading = any(
