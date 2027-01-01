@@ -757,6 +757,9 @@ class mistunePluginWikiLink:
         m2 = self.WIKI_LINK_MOD_RE.match(m.group(0))
         if m2 and m2.group(4) and len(m2.group(4)):
             left, right = m2.group(2), m2.group(4)
+            # in tables the separator is often written as \|, the
+            # backslash is not part of the text before it
+            left = left.removesuffix("\\")
         elif m2:
             left, right = m2.group(2), m2.group(1)
         else:
