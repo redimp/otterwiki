@@ -240,6 +240,13 @@ def test_titleSs():
     assert "Page's Title" == titleSs("page's title")
     assert "Don't Stop" == titleSs("don't stop")
     assert "It's Foobarß" == titleSs("it's foobarß")
+    # typographic apostrophes
+    assert "Don’t Stop" == titleSs("don’t stop")
+    assert "П’ять" == titleSs("п’ять")
+    assert "Пʼять" == titleSs("пʼять")
+    # not an apostrophe but quotation marks
+    assert "‘Foo’ Bar" == titleSs("‘foo’ bar")
+    assert "’Foo’ Bar" == titleSs("’foo’ bar")
 
 
 def test_patchset2filedict():
