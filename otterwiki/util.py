@@ -249,6 +249,9 @@ def titleSs(s):
         s = re.sub(re.escape(_eszett), 'ß', s, flags=re.IGNORECASE)
     if _apostrophe:
         s = re.sub(re.escape(_apostrophe), "'", s, flags=re.IGNORECASE)
+    # the typographic apostrophes ’ and ʼ, only inside of a word since
+    # ’ is a quotation mark, too
+    s = re.sub(r"(?<=\w)[’ʼ]\w", lambda m: m.group().lower(), s)
     return s
 
 
