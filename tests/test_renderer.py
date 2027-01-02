@@ -247,6 +247,25 @@ def test_wiki_link_subspace():
     assert '<a href="/people/Paul">Paul</a>' in html
 
 
+@pytest.mark.parametrize(
+    "style, text",
+    [
+        ("", "[[Paul\\|people/Paul]]"),
+        ("LinkTitle", "[[people/Paul\\|Paul]]"),
+    ],
+)
+def test_wiki_link_escaped_pipe_in_table(style, text):
+    renderer = OtterwikiRenderer(config={"WIKILINK_STYLE": style})
+    html, _, _ = renderer.markdown(f"| a |\n|---|\n| {text} |")
+    assert '<td><a href="/people/Paul">Paul</a></td>' in html
+    # a backslash elsewhere in the text stays
+    html, _, _ = renderer.markdown("[[a\\b|a\\b]]")
+    assert ">a\\b</a>" in html
+    # code is shown as written
+    html, _, _ = renderer.markdown(f"`{text}`")
+    assert f"<code>{text}</code>" in html
+
+
 def test_wiki_link_compatibility_mode():
     configured_renderer = OtterwikiRenderer(
         config={"WIKILINK_STYLE": "LinkTitle"}
